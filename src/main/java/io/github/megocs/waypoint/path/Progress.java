@@ -52,9 +52,13 @@ public record Progress(
     return (long) Math.ceil((double) hours * DAYS_PER_WEEK / weeklyHours);
   }
 
+  /** Share of the path's hours that is done; 100 only when no step is left. */
   public int percentComplete() {
+    if (isComplete()) {
+      return 100;
+    }
     int totalHours = hoursCompleted + hoursRemaining;
-    return totalHours == 0 ? 100 : Math.round(100f * hoursCompleted / totalHours);
+    return Math.min(99, Math.round(100f * hoursCompleted / totalHours));
   }
 
   /** Whether every step is done, which means the goal's requirements are met. */
