@@ -1,13 +1,15 @@
 # syntax=docker/dockerfile:1
 
-FROM eclipse-temurin:25-jdk-noble AS build
+# Maven comes with the image, on the release line the wrapper pins. The wrapper would download it
+# from Maven Central on every uncached build, and Central rate-limits shared CI addresses.
+FROM maven:3.10-eclipse-temurin-25 AS build
 WORKDIR /workspace
 COPY .mvn/ .mvn/
-COPY mvnw pom.xml ./
+COPY pom.xml ./
 COPY src/ src/
-# The cache mount keeps ~/.m2 (Maven itself and all dependencies) between builds. Tests need Docker
-# and run in CI, not here.
-RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -ntp -DskipTests package
+# The cache mount keeps ~/.m2 (all dependencies) between builds. Tests need Docker and run in CI,
+# not here.
+RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp -DskipTests package
 # Split the jar by how often its parts change, so that a code change only rebuilds the last layer.
 RUN java -Djarmode=tools -jar target/waypoint-*.jar extract --layers \
       --destination target/extracted \
