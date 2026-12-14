@@ -18,7 +18,7 @@ docker compose --profile app up --build
 ```
 
 Then open <http://localhost:8080> for the web UI and <http://localhost:8080/docs> for Swagger UI.
-The first build downloads Maven and all dependencies and takes a few minutes. If port 8080 is taken,
+The first build downloads the build image and all dependencies and takes a few minutes. If port 8080 is taken,
 set `WAYPOINT_PORT`. `docker compose --profile app down -v` stops everything and deletes the data.
 
 Two more ways, for development. Both also need a JDK 25, with `JAVA_HOME` pointing to it:
