@@ -32,7 +32,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 @RestController
 @RequestMapping("/api/v1/learners")
-@Tag(name = "Learners", description = "Skill profile and goal")
+@Tag(name = "Learners")
 class LearnerController {
 
   private final LearnerService learners;

@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/agent")
-@Tag(name = "Agent", description = "Whether the LLM is in use, and failure drills")
+@Tag(name = "Agent")
 class AgentController {
 
   private final AgentGateway agent;

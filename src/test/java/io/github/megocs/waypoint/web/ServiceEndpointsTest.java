@@ -61,7 +61,7 @@ class ServiceEndpointsTest {
             "$.components.schemas.RequireSkillRequest.properties.targetLevel.enum",
             it -> assertThat(it).asArray().containsExactly(levels))
         .hasPathSatisfying(
-            "$.components.schemas.Item.properties.currentLevel.enum",
+            "$.components.schemas.GapItemView.properties.currentLevel.enum",
             it -> assertThat(it).asArray().contains("NONE"));
   }
 
@@ -83,6 +83,25 @@ class ServiceEndpointsTest {
         .extractingPath("$.paths['%s'].%s.responses".formatted(path, method))
         .asMap()
         .containsOnlyKeys(statuses.split(" "));
+  }
+
+  @Test
+  void openApiDocumentGroupsOperationsInTheOrderOfTheJourney() {
+    assertThat(mvc.get().uri("/v3/api-docs"))
+        .bodyJson()
+        .extractingPath("$.tags[*].name")
+        .asArray()
+        .containsExactly("Reference data", "Learners", "Gap", "Path", "Agent");
+  }
+
+  @Test
+  void openApiDocumentDescribesAGoalAsEitherOfItsForms() {
+    assertThat(mvc.get().uri("/v3/api-docs"))
+        .bodyJson()
+        .doesNotHavePath("$.components.schemas.SetGoalRequest.properties")
+        .extractingPath("$.components.schemas.SetGoalRequest.oneOf[*]['$ref']")
+        .asArray()
+        .containsExactly("#/components/schemas/FreeTextGoal", "#/components/schemas/TemplateGoal");
   }
 
   @Test

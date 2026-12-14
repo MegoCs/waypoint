@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/learners/{learnerId}/gap")
-@Tag(name = "Gap", description = "What the goal requires compared with what the learner knows")
+@Tag(name = "Gap")
 class GapController {
 
   private final LearnerService learners;
@@ -37,28 +37,30 @@ class GapController {
 
   record RequireSkillRequest(@NotNull @LearnableLevel Proficiency targetLevel) {}
 
-  record GapView(String goalTitle, Summary summary, List<Item> items) {
+  record GapView(String goalTitle, GapSummaryView summary, List<GapItemView> items) {
 
-    record Summary(long missing, long partial, long met, int totalHours) {}
+    record GapSummaryView(long missing, long partial, long met, int totalHours) {}
 
-    record Item(
+    record GapItemView(
         int skillId,
         String skillName,
         Proficiency currentLevel,
-        @Nullable SkillRef inferredFrom,
+        @Nullable InferredFromView inferredFrom,
         Proficiency targetLevel,
         GapItem.Status status,
         RequirementOrigin origin,
         @Nullable String rationale,
         int estimatedHours) {
 
-      static Item of(GapItem item) {
+      static GapItemView of(GapItem item) {
         var inferredFrom = item.known().inferredFrom();
-        return new Item(
+        return new GapItemView(
             item.skill().id(),
             item.skill().name(),
             item.known().level(),
-            inferredFrom == null ? null : new SkillRef(inferredFrom.id(), inferredFrom.name()),
+            inferredFrom == null
+                ? null
+                : new InferredFromView(inferredFrom.id(), inferredFrom.name()),
             item.requirement().targetLevel(),
             item.status(),
             item.requirement().origin(),
@@ -67,17 +69,17 @@ class GapController {
       }
     }
 
-    record SkillRef(int skillId, String skillName) {}
+    record InferredFromView(int skillId, String skillName) {}
 
     static GapView of(Goal goal, GapAnalysis analysis) {
       return new GapView(
           goal.title(),
-          new Summary(
+          new GapSummaryView(
               analysis.count(GapItem.Status.MISSING),
               analysis.count(GapItem.Status.PARTIAL),
               analysis.count(GapItem.Status.MET),
               analysis.totalHours()),
-          analysis.items().stream().map(Item::of).toList());
+          analysis.items().stream().map(GapItemView::of).toList());
     }
   }
 
