@@ -161,11 +161,13 @@ export function mountRefusedProfile(container, store, actions) {
       container,
       h('h1', {}, `“${displayName}” cannot be opened`),
       h('p', {}, REFUSAL_REASONS[status]),
-      h('p', { class: 'muted' }, 'Forgetting it removes its name and key from this browser only.'),
+      h('p', { class: 'muted' }, 'Removing it drops its name and key from this browser only.'),
       h(
         'div',
         { class: 'form-actions' },
-        actionButton('Forget this profile', () => actions.forgetProfile(id), { kind: 'primary' }),
+        actionButton('Remove from this browser', () => actions.removeFromBrowser(id), {
+          kind: 'primary',
+        }),
         actionButton('Try again', () => actions.selectLearner(id), { focusKey: 'retry-profile' }),
       ),
       stored && accessCopier(stored),

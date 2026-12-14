@@ -259,7 +259,7 @@ export function createActions(store) {
       }),
 
     /** Drops a profile from this browser only; the service keeps it. */
-    forgetProfile: (id) =>
+    removeFromBrowser: (id) =>
       perform({ label: 'Loading…' }, async () => {
         forgetProfile(id);
         await openFirstOrCreate();
