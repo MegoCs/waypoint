@@ -56,6 +56,9 @@ springdoc:
     path: /v3/api-docs
 
 waypoint:
+  registration:
+    # For all callers together: a backstop for the database. Limit single clients at the ingress.
+    limit-per-minute: ${WAYPOINT_REGISTRATION_LIMIT_PER_MINUTE:60}
   agent:
     # auto: use Claude when credentials are available, otherwise run on the rule-based fallback.
     # off: never call the LLM.

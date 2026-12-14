@@ -11,11 +11,13 @@ import org.springframework.context.annotation.Import;
 
 /**
  * The whole service behind MockMvc, on a real database, with {@link FakeLlmClient} as the LLM. The
- * agent mode is off so that the real client is not even constructed.
+ * agent mode is off so that the real client is not even constructed, and the registration limit is
+ * out of reach because the tests register far more learners than a service would in a minute.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest(properties = "waypoint.agent.mode=off")
+@SpringBootTest(
+    properties = {"waypoint.agent.mode=off", "waypoint.registration.limit-per-minute=1000000"})
 @AutoConfigureMockMvc
 @Import({TestcontainersConfiguration.class, FakeLlmClient.class, ApiClient.class})
 @interface ApiTest {}

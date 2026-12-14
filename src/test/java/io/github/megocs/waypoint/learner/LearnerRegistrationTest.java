@@ -4,11 +4,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.assertj.core.api.Assertions.assertThatNoException;
+import static org.awaitility.Awaitility.await;
 
 import io.github.megocs.waypoint.TestcontainersConfiguration;
 import io.github.megocs.waypoint.goal.GoalCatalogs;
 import io.github.megocs.waypoint.skill.SkillGraphs;
+import io.github.resilience4j.ratelimiter.RateLimiter;
+import io.github.resilience4j.ratelimiter.RateLimiterConfig;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -38,11 +44,14 @@ class LearnerRegistrationTest {
   @Autowired private ApplicationEventPublisher events;
   @Autowired private JdbcClient jdbc;
 
+  private final MeterRegistry meters = new SimpleMeterRegistry();
   private AccessKeys accessKeys;
+  private RateLimiter limiter;
 
   @BeforeEach
   void setUp() {
     accessKeys = new AccessKeys(keys, learners);
+    limiter = limiter(100, Duration.ofMinutes(1));
   }
 
   @Test
@@ -98,11 +107,52 @@ class LearnerRegistrationTest {
 
     assertThatIllegalStateException().isThrownBy(() -> register("Keyless"));
 
-    assertThat(
-            jdbc.sql("select count(*) from learner where display_name = 'Keyless'")
-                .query(Integer.class)
-                .single())
-        .isZero();
+    assertThat(storedLearners("Keyless")).isZero();
+  }
+
+  @Test
+  void aRegistrationOverTheLimitIsRejectedAndNotStored() {
+    limiter = limiter(2, Duration.ofMinutes(1));
+    register("Ada");
+    register("Grace");
+
+    assertThatExceptionOfType(RegistrationLimitException.class)
+        .isThrownBy(() -> register("Linus"))
+        .satisfies(e -> assertThat(e.retryAfter()).isEqualTo(Duration.ofMinutes(1)));
+
+    assertThat(storedLearners("Linus")).isZero();
+    assertThat(storedLearners("Grace")).isOne();
+    assertThat(meters.get("waypoint.registration.rejections").counter().count()).isEqualTo(1);
+  }
+
+  @Test
+  void registrationsAreAcceptedAgainInTheNextPeriod() {
+    limiter = limiter(1, Duration.ofSeconds(1));
+    register("Ada");
+    assertThatExceptionOfType(RegistrationLimitException.class).isThrownBy(() -> register("Grace"));
+
+    await()
+        .pollInSameThread()
+        .ignoreException(RegistrationLimitException.class)
+        .untilAsserted(
+            () -> assertThat(register("Grace").learner().displayName()).isEqualTo("Grace"));
+  }
+
+  private static RateLimiter limiter(int limit, Duration period) {
+    return RateLimiter.of(
+        "test",
+        RateLimiterConfig.custom()
+            .limitForPeriod(limit)
+            .limitRefreshPeriod(period)
+            .timeoutDuration(Duration.ZERO)
+            .build());
+  }
+
+  private int storedLearners(String name) {
+    return jdbc.sql("select count(*) from learner where display_name = :name")
+        .param("name", name)
+        .query(Integer.class)
+        .single();
   }
 
   private static class UnavailableKeys implements AccessKeyRepository {
@@ -130,6 +180,7 @@ class LearnerRegistrationTest {
             events,
             transaction,
             Clock.systemUTC());
-    return new LearnerRegistration(service, accessKeys, transaction).register(name, 6, List.of());
+    return new LearnerRegistration(service, accessKeys, limiter, meters, transaction)
+        .register(name, 6, List.of());
   }
 }
