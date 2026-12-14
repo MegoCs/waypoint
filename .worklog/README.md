@@ -192,8 +192,8 @@ and the "Looking back" lines were written at the end.
 
 ## Anything else
 
-- **Live Claude:** checked by hand at the end (a goal in 5 to 7 s, eight tailored steps in about
-  20 s, in the background); refusal fallbacks and the demo timings are not verified.
+- **Live Claude:** checked at the end (a goal in 5 to 7 s, eight steps tailored in about 20 s);
+  refusal fallbacks are not verified. **Demo video:** one take, driven and captioned by a script.
 - **Known limitations:** a lost access key cannot be recovered; registration is limited globally,
   not per client; one LLM vendor; setting a goal waits for the LLM; estimates are heuristics.
 - **Next:** key rotation and recovery, an evaluation set for the two prompts, streaming.
