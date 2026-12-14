@@ -1,0 +1,363 @@
+/* Colours, type and plain elements. The palette borrows from nautical charts: cool paper, navy ink,
+   and magenta reserved for the plotted route, which here is the learner's path. */
+
+:root {
+  color-scheme: light dark;
+  scrollbar-gutter: stable;
+
+  --paper: light-dark(#eef2f5, #10161d);
+  --surface: light-dark(#ffffff, #19212a);
+  --sunken: light-dark(#f4f7f9, #141b23);
+  --ink: light-dark(#17212b, #e7ecf1);
+  --ink-soft: light-dark(#4f5d6b, #a3b0bd);
+  --line: light-dark(#d6dee5, #303b47);
+  --line-strong: light-dark(#83909d, #667584);
+
+  --route: light-dark(#a81c62, #f283b6);
+  --route-soft: light-dark(#fbeaf2, #3a1f2e);
+  --agent: light-dark(#1c4f9c, #9cc1ff);
+  --agent-soft: light-dark(#e5eefb, #1d2e4a);
+  --good: light-dark(#1b6a44, #7ed3a7);
+  --good-soft: light-dark(#e1f2e9, #17352a);
+  --caution: light-dark(#7a4700, #f5c877);
+  --caution-soft: light-dark(#fdf0d5, #3a2d14);
+  --caution-line: light-dark(#d99a2b, #9a7430);
+  --bad: light-dark(#a11d1d, #ff9e95);
+  --bad-soft: light-dark(#fdeaea, #43201f);
+
+  /* Kept up to date by main.js, because messages make the header taller. */
+  --masthead-height: 5.5rem;
+  --radius: 6px;
+  --text-small: 0.8125rem;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 0.9375rem/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+dl,
+dd,
+fieldset {
+  margin: 0;
+  padding: 0;
+}
+
+h1 {
+  font-size: 1.375rem;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: 1.125rem;
+  line-height: 1.3;
+}
+
+h3 {
+  font-size: 0.9375rem;
+}
+
+h4 {
+  font-size: var(--text-small);
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+a {
+  color: var(--agent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--route);
+  outline-offset: 2px;
+}
+
+[tabindex='-1']:focus:not([role='tab']) {
+  outline: none;
+}
+
+.muted,
+.hint {
+  color: var(--ink-soft);
+}
+
+.hint {
+  font-size: var(--text-small);
+  font-weight: 400;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.icon {
+  width: 1em;
+  height: 1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Forms */
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  color: inherit;
+}
+
+input:not([type='radio']),
+select,
+textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+input:not([type='radio']),
+select {
+  height: 2.125rem;
+}
+
+textarea {
+  resize: vertical;
+}
+
+::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+
+[aria-invalid='true'] {
+  border-color: var(--bad);
+}
+
+label {
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.field {
+  display: grid;
+  gap: 0.2rem;
+  align-content: start;
+  min-width: 0;
+}
+
+.field-error {
+  color: var(--bad);
+  font-size: var(--text-small);
+}
+
+.field-error:empty {
+  display: none;
+}
+
+.form-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* Buttons. The disabled look fades in late, so that quick requests do not make the page flicker. */
+
+.button {
+  flex: none;
+  min-height: 2.125rem;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--sunken);
+}
+
+.button-primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--surface);
+}
+
+.button-primary:hover {
+  background: color-mix(in oklab, var(--ink) 85%, var(--surface));
+}
+
+.button-danger {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.button-quiet {
+  padding-inline: 0.5rem;
+  border-color: transparent;
+  background: none;
+  color: var(--agent);
+}
+
+.button-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  min-height: 2rem;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+  color: var(--ink-soft);
+}
+
+.button-icon:hover {
+  color: var(--ink);
+}
+
+button:disabled,
+select:disabled,
+input:disabled {
+  opacity: 0.55;
+  cursor: progress;
+  transition: opacity 0.15s 0.3s;
+}
+
+/* Small shared pieces */
+
+.badge {
+  display: inline-block;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 1rem;
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badge-agent {
+  border-color: transparent;
+  background: var(--agent-soft);
+  color: var(--agent);
+}
+
+.badge-new {
+  border-color: transparent;
+  background: var(--route-soft);
+  color: var(--route);
+}
+
+.level-meter {
+  display: inline-flex;
+  gap: 2px;
+  margin-right: 0.45rem;
+  vertical-align: 0.05em;
+}
+
+.pip {
+  width: 0.5rem;
+  height: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 1px;
+}
+
+.pip.is-held {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.pip.is-wanted {
+  border-color: var(--route);
+  background: var(--route-soft);
+}
+
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.75rem;
+}
+
+.figure {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.figure dt {
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+}
+
+.figure dd {
+  font-size: 1.25rem;
+  font-weight: 650;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--agent);
+  border-radius: var(--radius);
+  background: var(--agent-soft);
+}
+
+.notice p {
+  flex: 1;
+}
+
+.notice strong {
+  display: block;
+}
+
+.notice-fallback {
+  border-color: var(--caution-line);
+  background: var(--caution-soft);
+}
+
+.notice-fallback strong {
+  color: var(--caution);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

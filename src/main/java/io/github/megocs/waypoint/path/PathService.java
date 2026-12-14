@@ -10,7 +10,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.event.EventListener;
@@ -63,14 +62,14 @@ public class PathService {
    */
   public PathReport generate(UUID learnerId) {
     transaction.executeWithoutResult(status -> {
-      // Lock first, read second: a profile change that holds the lock must be visible in the plan.
-      Optional<LearningPath> existing = paths.findByLearnerIdForUpdate(learnerId);
-      Learner learner = loadLearner(learnerId);
+      Learner learner = lockLearner(learnerId);
       if (learner.goal().isEmpty()) {
         throw new GoalRequiredException();
       }
       LearningPath path =
-          existing.orElseGet(() -> LearningPath.start(UUID.randomUUID(), learnerId, now()));
+          paths
+              .findByLearnerIdForUpdate(learnerId)
+              .orElseGet(() -> LearningPath.start(UUID.randomUUID(), learnerId, now()));
       String reason =
           path.revision() == 0
               ? "Path created for goal \"%s\"".formatted(learner.goal().orElseThrow().title())
@@ -91,7 +90,7 @@ public class PathService {
    */
   public PathReport completeStep(UUID learnerId, UUID stepId) {
     return transaction.execute(status -> {
-      Learner learner = loadLearner(learnerId);
+      Learner learner = lockLearner(learnerId);
       LearningPath path =
           paths
               .findByLearnerIdForUpdate(learnerId)
@@ -170,6 +169,13 @@ public class PathService {
 
   private Learner loadLearner(UUID learnerId) {
     return learners.findById(learnerId).orElseThrow(() -> new LearnerNotFoundException(learnerId));
+  }
+
+  /** Makes requests that change the same learner's path take turns, even before it exists. */
+  private Learner lockLearner(UUID learnerId) {
+    return learners
+        .findByIdForUpdate(learnerId)
+        .orElseThrow(() -> new LearnerNotFoundException(learnerId));
   }
 
   private LearningPath loadPath(UUID learnerId) {

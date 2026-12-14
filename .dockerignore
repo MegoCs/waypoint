@@ -1,0 +1,6 @@
+# Allow-list: only what the image build needs, so secrets and local files never enter the context.
+*
+!.mvn/
+!mvnw
+!pom.xml
+!src/main/

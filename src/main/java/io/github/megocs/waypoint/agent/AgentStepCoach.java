@@ -151,7 +151,8 @@ class AgentStepCoach implements StepCoach {
     boolean transferIsBacked =
         proposed.transferFromSkillIds() != null
             && !proposed.transferFromSkillIds().isEmpty()
-            && knownSkillIds.containsAll(proposed.transferFromSkillIds());
+            && proposed.transferFromSkillIds().stream()
+                .allMatch(id -> id != null && knownSkillIds.contains(id));
     String transferNote = clean(proposed.transferNote());
     int reduction = transferIsBacked ? proposed.effortReductionPercent() : 0;
 
@@ -166,13 +167,10 @@ class AgentStepCoach implements StepCoach {
   }
 
   private static String clean(@Nullable String text) {
-    if (text == null) {
-      return "";
-    }
-    String collapsed = text.strip().replaceAll("\\s+", " ");
-    return collapsed.length() <= MAX_TEXT_LENGTH
-        ? collapsed
-        : collapsed.substring(0, MAX_TEXT_LENGTH - 1).stripTrailing() + "…";
+    String tidy = LlmText.tidy(text);
+    return tidy.length() <= MAX_TEXT_LENGTH
+        ? tidy
+        : tidy.substring(0, MAX_TEXT_LENGTH - 1).stripTrailing() + "…";
   }
 
   private String userPrompt(Learner learner, List<PathStep> steps) {

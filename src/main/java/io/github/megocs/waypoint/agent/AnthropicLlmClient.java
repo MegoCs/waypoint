@@ -91,7 +91,8 @@ final class AnthropicLlmClient implements LlmClient {
           message.usage().inputTokens(),
           message.usage().outputTokens());
       return answer;
-    } catch (AnthropicInvalidDataException e) {
+    } catch (AnthropicInvalidDataException | NullPointerException e) {
+      // The SDK reports text that is the JSON literal null with a NullPointerException.
       throw new LlmException(
           LlmException.Kind.INVALID_RESPONSE, "Claude's answer did not match the schema", e);
     }

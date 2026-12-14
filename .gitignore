@@ -44,3 +44,5 @@ Thumbs.db
 # Coding-agent worktrees and local settings
 .claude/worktrees/
 .claude/settings.local.json
+.claude/launch.json
+.claude/run-waypoint.cmd
