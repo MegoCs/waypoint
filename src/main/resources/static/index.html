@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Waypoint turns a developer's skills and a goal into a learning path.">
+  <title>Waypoint</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/views.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <div id="masthead" class="masthead">
+    <header class="topbar">
+      <p class="brand"><img src="favicon.svg" alt="" width="24" height="24">Waypoint</p>
+      <div id="learner-picker" class="learner-picker"></div>
+      <a class="quiet-link" href="/docs">API docs</a>
+    </header>
+    <section id="agent" class="agent-bar" aria-label="AI agent"></section>
+    <div class="dock">
+      <div id="busy" role="status"></div>
+      <div id="message" role="status"></div>
+      <div id="error" role="alert"></div>
+    </div>
+  </div>
+
+  <main id="main" tabindex="-1">
+    <section id="new-learner" class="new-learner" aria-label="New learner" hidden></section>
+
+    <div id="workspace" class="workspace" hidden>
+      <section id="profile" class="panel profile" aria-labelledby="profile-heading"></section>
+
+      <div class="course">
+        <section id="goal" class="panel goal" aria-label="Goal"></section>
+        <div id="tabs" class="tabs" hidden></div>
+        <section id="gap" class="panel" hidden></section>
+        <section id="path" class="panel" hidden></section>
+        <section id="progress" class="panel" hidden></section>
+      </div>
+    </div>
+
+    <noscript><p class="panel">Waypoint's web UI needs JavaScript. The REST API is documented at
+      <a href="/docs">/docs</a>.</p></noscript>
+  </main>
+</body>
+</html>
