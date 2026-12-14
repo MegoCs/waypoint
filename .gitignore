@@ -40,3 +40,7 @@ application-local.yaml
 ### OS ###
 .DS_Store
 Thumbs.db
+
+# Coding-agent worktrees and local settings
+.claude/worktrees/
+.claude/settings.local.json
