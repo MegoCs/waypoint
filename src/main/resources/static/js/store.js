@@ -15,8 +15,12 @@ export const INITIAL_STATE = {
   learner: null,
   gap: null,
   path: null,
-  /** What the service said about the last AI tailoring: { text, fallback }, or null. */
-  coachNotice: null,
+  /**
+   * The last request to the LLM coach, by learner id, because it outlives a change of learner:
+   * { startedAt, stepIds } while it runs, then { notice: { text, fallback } } if the service said
+   * something about it.
+   */
+  coaching: {},
   agent: null,
   /** Which panel is open: 'gap', 'path' or 'progress'. */
   tab: 'gap',

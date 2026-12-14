@@ -347,6 +347,23 @@
   padding-block: 0.75rem;
 }
 
+/* What the AI coach covers, and that it is at work */
+
+.coach {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.9rem;
+  padding: 0.5rem 0.75rem;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--sunken);
+}
+
+.coach p {
+  flex: 1;
+}
+
 /* The path as one line */
 
 .route-bar {

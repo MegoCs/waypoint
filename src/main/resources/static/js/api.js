@@ -84,7 +84,8 @@ export const api = {
 
   /** The path, or null when none was generated (404) or there is no goal yet (409). */
   path: (id) => learnerRequest('GET', id, '/path').catch(absentOn([404, 409])),
-  generatePath: (id) => learnerRequest('POST', id, '/path'),
+  /** Creates or replans the path without waiting for the LLM coach; `tailorPath` asks it. */
+  planPath: (id) => learnerRequest('POST', id, '/path?tailor=false'),
   tailorPath: (id) => learnerRequest('POST', id, '/path/tailoring'),
   completeStep: (id, stepId) =>
     learnerRequest('POST', id, `/path/steps/${encodeURIComponent(stepId)}/completion`),

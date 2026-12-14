@@ -2,6 +2,7 @@
 // changed along with it, and stores the result; views never call the API themselves.
 
 import { api, ApiError } from './api.js';
+import { isTailored, nextToTailor } from './coaching.js';
 import { rememberFocus } from './dom.js';
 import { calendarDate, levelLabel, plural } from './format.js';
 import {
@@ -25,14 +26,23 @@ const isRefusal = (error) => error instanceof ApiError && REFUSALS.includes(erro
 const NO_LEARNER = { learner: null, gap: null, path: null };
 
 export function createActions(store) {
+  /** Settles, and never fails, when the last action is over. */
+  let lastAction = Promise.resolve();
+
   /**
    * Runs one action at a time, with its busy state, its errors and the agent status afterwards.
    *
    * @param work does the action; may resolve to the message that tells its outcome
    * @returns the ApiError when the action failed, so that a form can mark its fields, else null
    */
-  async function perform({ label, usesAgent = false, retry = null }, work) {
-    if (store.state.busy) return null;
+  function perform(options, work) {
+    if (store.state.busy) return Promise.resolve(null);
+    const action = run(options, work);
+    lastAction = action;
+    return action;
+  }
+
+  async function run({ label, usesAgent = false, retry = null }, work) {
     const restoreFocus = rememberFocus();
     store.update({ busy: { label, usesAgent, startedAt: Date.now() } });
     let failure = null;
@@ -91,7 +101,6 @@ export function createActions(store) {
       learner,
       gap,
       path,
-      coachNotice: null,
       creating: false,
       tab: path ? 'path' : 'gap',
     });
@@ -141,30 +150,65 @@ export function createActions(store) {
     return failure;
   }
 
-  /** Runs a request that asks the LLM coach and keeps what the service says about the attempt. */
-  async function coach(send) {
-    const { learner, path: before } = store.state;
-    const path = await send(learner.id);
-    const tailoredBefore = new Set(tailoredSteps(before).map(({ id }) => id));
-    const tailored = tailoredSteps(path).filter(({ id }) => !tailoredBefore.has(id)).length;
-    store.update({
-      path,
-      coachNotice: path.notice ? { text: path.notice, fallback: tailored === 0 } : null,
-      tab: 'path',
-    });
-    await reread(learner.id, 'gap');
-    const replan = describeReplan(before, path);
-    const outcome = [
-      replan?.linkToChanges && replan.text,
-      tailored > 0 && `The AI tailored ${plural(tailored, 'step')} to you.`,
-    ].filter(Boolean);
-    return outcome.length > 0
-      ? { text: outcome.join(' '), linkToChanges: replan?.linkToChanges === true }
-      : null;
+  const setCoaching = (id, request) =>
+    store.update({ coaching: { ...store.state.coaching, [id]: request } });
+
+  /** Drops what was said about the last tailoring, but not a tailoring that is still running. */
+  function clearCoachNotice(id) {
+    if (store.state.coaching[id]?.notice) setCoaching(id, undefined);
   }
 
-  const agentLabel = (withAgent, without) =>
-    store.state.agent?.state === 'OFF' ? without : withAgent;
+  /**
+   * Asks the LLM coach to tailor the next steps. Not an action like the others: it takes some 20
+   * seconds, and the learner can read and change the plan meanwhile.
+   */
+  async function tailor(id) {
+    const before = store.state.path;
+    const stepIds = nextToTailor(before).map((step) => step.id);
+    if (stepIds.length === 0 || store.state.coaching[id]?.startedAt) return;
+    setCoaching(id, { startedAt: Date.now(), stepIds });
+    let notice = null;
+    let path = null;
+    try {
+      const answer = await api.tailorPath(id);
+      const tailored = answer.steps.some((step) => stepIds.includes(step.id) && isTailored(step));
+      notice = answer.notice && { text: answer.notice, fallback: !tailored };
+      path = await settledPath(id, before, answer);
+    } catch (error) {
+      if (!(error instanceof ApiError)) console.error(error);
+      const isOpen = store.state.learner?.id === id;
+      if (!(isRefusal(error) && isOpen && (await showIfRefused(id)))) {
+        notice = {
+          text: error instanceof ApiError ? error.message : 'Something went wrong on this page.',
+          fallback: true,
+        };
+      }
+    }
+    store.update({
+      coaching: { ...store.state.coaching, [id]: notice ? { notice } : undefined },
+      ...(path && { path }),
+    });
+    refreshAgent();
+  }
+
+  /**
+   * The path with the coach's work in it. When the learner changed the path while the coach was
+   * answering, the answer may be older than what is on screen; then the path is read again, at a
+   * moment when no action is changing it.
+   *
+   * @returns null when another learner is open by now
+   */
+  async function settledPath(id, before, answer) {
+    const isOpen = () => store.state.learner?.id === id;
+    let seen = before;
+    let path = answer;
+    while (isOpen() && (store.state.busy || store.state.path !== seen)) {
+      await lastAction;
+      seen = store.state.path;
+      path = await api.path(id);
+    }
+    return isOpen() ? path : null;
+  }
 
   const actions = {
     start() {
@@ -256,7 +300,8 @@ export function createActions(store) {
       const label = usesAgent ? 'Asking the AI what this goal takes…' : 'Setting the goal…';
       return perform({ label, usesAgent }, async () => {
         const { learner, path: before } = store.state;
-        store.update({ learner: await api.setGoal(learner.id, goal), coachNotice: null });
+        store.update({ learner: await api.setGoal(learner.id, goal) });
+        clearCoachNotice(learner.id);
         await reread(learner.id, 'gap', 'path');
         store.update({ tab: 'gap' });
         return describeReplan(before, store.state.path);
@@ -270,18 +315,22 @@ export function createActions(store) {
       change('Updating the requirements…', (id) => api.waiveSkill(id, skillId)),
 
     generatePath: () =>
-      perform(
-        {
-          label: agentLabel('Planning, then asking the AI to tailor your steps…', 'Planning…'),
-          usesAgent: store.state.agent?.state !== 'OFF',
-        },
-        () => coach(api.generatePath),
-      ),
+      perform({ label: 'Planning…' }, async () => {
+        const { learner, path: before } = store.state;
+        const path = await api.planPath(learner.id);
+        store.update({ path, tab: 'path' });
+        await reread(learner.id, 'gap');
+        // Not awaited: the plan is complete without it, and it reports its own outcome.
+        tailor(learner.id);
+        return describeReplan(before, path);
+      }),
 
-    tailorPath: () =>
-      perform({ label: 'Asking the AI to tailor your next steps…', usesAgent: true }, () =>
-        coach(api.tailorPath),
-      ),
+    tailorPath() {
+      // The button gives way to the coach's progress, so its keyboard focus needs a new place.
+      const restoreFocus = rememberFocus();
+      tailor(store.state.learner.id);
+      restoreFocus();
+    },
 
     completeStep: (step) =>
       perform({ label: 'Recording your progress…' }, async () => {
@@ -304,7 +353,7 @@ export function createActions(store) {
     showTab: (tab) => store.update({ tab }),
     dismissMessage: () => store.update({ message: null }),
     dismissError: () => store.update({ error: null }),
-    dismissCoachNotice: () => store.update({ coachNotice: null }),
+    dismissCoachNotice: () => clearCoachNotice(store.state.learner.id),
   };
   return actions;
 }
@@ -316,9 +365,6 @@ const rejectedAccess = ({ status }) =>
       ? { field: 'id', message: 'there is no profile with this id' }
       : { field: 'key', message: 'this key does not open the profile with this id' },
   ]);
-
-const tailoredSteps = (path) =>
-  path?.steps.filter(({ guidance }) => guidance.source === 'AGENT') ?? [];
 
 /** Says in one line what a change did to an existing path; null when there was no path before. */
 function describeReplan(before, after) {
