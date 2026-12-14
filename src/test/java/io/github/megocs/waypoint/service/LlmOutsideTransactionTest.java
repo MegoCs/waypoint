@@ -54,7 +54,7 @@ class LlmOutsideTransactionTest extends ServiceIntegrationTest {
   void tailoringHoldsNoConnection() {
     UUID learnerId = registerWithJavaBackendGoal();
 
-    paths.generate(learnerId);
+    paths.generate(learnerId, true);
     paths.tailor(learnerId);
 
     assertThat(connectionsInUse).containsExactly(0, 0);

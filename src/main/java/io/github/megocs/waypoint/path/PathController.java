@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -28,9 +29,12 @@ class PathController {
       summary = "Create the path, or replan it, then tailor the next steps",
       description =
           "Planning is deterministic. Tailoring asks the LLM coach and may take several seconds;"
-              + " when it is unavailable the steps keep standard guidance and notice says so.")
-  PathView generatePath(@PathVariable UUID learnerId) {
-    return view(paths.generate(learnerId));
+              + " when it is unavailable the steps keep standard guidance and notice says so."
+              + " With tailor=false the coach is not asked and the answer is immediate; call"
+              + " /path/tailoring afterwards.")
+  PathView generatePath(
+      @PathVariable UUID learnerId, @RequestParam(defaultValue = "true") boolean tailor) {
+    return view(paths.generate(learnerId, tailor));
   }
 
   @GetMapping

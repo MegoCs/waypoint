@@ -62,7 +62,7 @@ class ConcurrencyTest extends ServiceIntegrationTest {
     }
 
     List<@Nullable Throwable> failures =
-        atTheSameTime(Collections.nCopies(4, () -> paths.generate(learnerId)));
+        atTheSameTime(Collections.nCopies(4, () -> paths.generate(learnerId, true)));
 
     assertThat(failures).containsOnlyNulls();
     PathReport report = paths.get(learnerId);
@@ -76,7 +76,7 @@ class ConcurrencyTest extends ServiceIntegrationTest {
   @RepeatedTest(10)
   void finishingAStepWhileTheProfileChangesNeverDeadlocks() throws InterruptedException {
     UUID learnerId = registerWithJavaBackendGoal();
-    PathStep first = paths.generate(learnerId).path().nextStep().orElseThrow();
+    PathStep first = paths.generate(learnerId, true).path().nextStep().orElseThrow();
 
     List<@Nullable Throwable> failures =
         atTheSameTime(
@@ -93,7 +93,7 @@ class ConcurrencyTest extends ServiceIntegrationTest {
   @RepeatedTest(5)
   void twoStepsFinishedAtOnceBothCount() throws InterruptedException {
     UUID learnerId = registerWithJavaBackendGoal();
-    List<PathStep> nextTwo = paths.generate(learnerId).path().pendingSteps().subList(0, 2);
+    List<PathStep> nextTwo = paths.generate(learnerId, true).path().pendingSteps().subList(0, 2);
 
     List<@Nullable Throwable> failures =
         atTheSameTime(
@@ -112,7 +112,7 @@ class ConcurrencyTest extends ServiceIntegrationTest {
   @RepeatedTest(5)
   void aDoubleClickFinishesAStepOnce() throws InterruptedException {
     UUID learnerId = registerWithJavaBackendGoal();
-    PathStep first = paths.generate(learnerId).path().nextStep().orElseThrow();
+    PathStep first = paths.generate(learnerId, true).path().nextStep().orElseThrow();
 
     List<@Nullable Throwable> failures =
         atTheSameTime(Collections.nCopies(2, () -> paths.completeStep(learnerId, first.id())));

@@ -65,9 +65,12 @@ public class PathService {
   }
 
   /**
-   * Creates the learner's path, or replans it, and then asks the coach to tailor the next steps.
+   * Creates the learner's path, or replans it.
+   *
+   * @param tailor whether to ask the coach to tailor the next steps before answering; without it
+   *     the answer is immediate and {@link #tailor(UUID)} can follow in a request of its own
    */
-  public PathReport generate(UUID learnerId) {
+  public PathReport generate(UUID learnerId, boolean tailor) {
     transaction.executeWithoutResult(status -> {
       Learner learner = lockLearner(learnerId);
       if (learner.goal().isEmpty()) {
@@ -84,7 +87,7 @@ public class PathService {
       path.replan(planner.plan(learner), reason, UUID::randomUUID, now());
       paths.save(path);
     });
-    return tailor(learnerId);
+    return tailor ? tailor(learnerId) : get(learnerId);
   }
 
   public PathReport get(UUID learnerId) {
