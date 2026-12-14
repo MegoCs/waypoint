@@ -25,6 +25,8 @@
     <spotless.version>3.12.0</spotless.version>
     <google-java-format.version>2.0.0</google-java-format.version>
     <jacoco.version>0.8.16</jacoco.version>
+    <!-- JaCoCo sets this to its own agent; empty so that tests also run without JaCoCo. -->
+    <argLine/>
   </properties>
 
   <dependencies>
@@ -156,6 +158,27 @@
               <artifactId>spring-boot-configuration-processor</artifactId>
             </path>
           </annotationProcessorPaths>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <executions>
+          <execution>
+            <!-- Publishes the path of the Mockito jar as ${org.mockito:mockito-core:jar}. -->
+            <goals>
+              <goal>properties</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <!-- Loads Mockito as an agent up front, because future JDKs will not let it attach itself.
+               Class data sharing does not work with such agents; turning it off avoids a warning. -->
+          <argLine>@{argLine} "-javaagent:${org.mockito:mockito-core:jar}" -Xshare:off</argLine>
         </configuration>
       </plugin>
       <plugin>
