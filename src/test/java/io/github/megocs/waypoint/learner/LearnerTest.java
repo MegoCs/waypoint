@@ -177,6 +177,36 @@ class LearnerTest {
   }
 
   @Test
+  void aFoundationThatNothingNeedsAnyMoreGoesWithoutBeingWaived() {
+    learner.pursue(GOAL, ANALYSIS, List.of(derived(DOCKER, BEGINNER), foundation(JAVA, BEGINNER)));
+
+    learner.settleFoundations(List.of(JAVA), List.of());
+
+    assertThat(learner.requirements()).containsExactly(derived(DOCKER, BEGINNER));
+    assertThat(learner.waivedSkills()).isEmpty();
+  }
+
+  @Test
+  void aFoundationThatIsStillNeededTakesTheLevelItNeedsNow() {
+    learner.pursue(GOAL, ANALYSIS, List.of(foundation(JAVA, INTERMEDIATE)));
+
+    learner.settleFoundations(List.of(JAVA), List.of(foundation(JAVA, BEGINNER)));
+
+    assertThat(learner.requirements()).containsExactly(foundation(JAVA, BEGINNER));
+  }
+
+  @Test
+  void settlingFoundationsLeavesWhatWasAskedForAlone() {
+    learner.pursue(GOAL, ANALYSIS, List.of(derived(JAVA, ADVANCED), foundation(GIT, INTERMEDIATE)));
+
+    learner.settleFoundations(List.of(JAVA), List.of(foundation(JAVA, BEGINNER)));
+
+    assertThat(learner.requirements())
+        .containsExactly(derived(JAVA, ADVANCED), foundation(GIT, INTERMEDIATE));
+    assertThat(learner.statedRequirements()).containsExactly(derived(JAVA, ADVANCED));
+  }
+
+  @Test
   void onlyARequirementCanBeWaived() {
     learner.pursue(GOAL, ANALYSIS, List.of());
 
@@ -252,6 +282,10 @@ class LearnerTest {
 
   private static Requirement derived(int skillId, Proficiency level) {
     return new Requirement(skillId, level, RequirementOrigin.AGENT, "Chosen by the AI");
+  }
+
+  private static Requirement foundation(int skillId, Proficiency level) {
+    return new Requirement(skillId, level, RequirementOrigin.PREREQUISITE, "Foundation");
   }
 
   private static Requirement requirement(int skillId, Proficiency level) {

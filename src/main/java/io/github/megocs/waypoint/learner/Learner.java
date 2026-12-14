@@ -17,6 +17,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
@@ -163,6 +164,38 @@ public final class Learner {
     return required;
   }
 
+  /**
+   * Re-derives foundations after a requirement that may have brought them along is gone. One that
+   * the remaining requirements still need takes the level and reason it has now; one that nothing
+   * needs any more goes, without counting as removed by the learner. Skills that are required in
+   * their own right are left alone.
+   *
+   * @param skillIds the foundations to look at again
+   * @param stillNeeded the foundations of everything that is still required
+   */
+  public void settleFoundations(Collection<Integer> skillIds, Collection<Requirement> stillNeeded) {
+    Map<Integer, Requirement> needed =
+        stillNeeded.stream()
+            .filter(Learner::isFoundation)
+            .collect(Collectors.toMap(Requirement::skillId, Function.identity()));
+    for (int skillId : skillIds) {
+      Requirement current = requirements.get(skillId);
+      if (current == null || !isFoundation(current)) {
+        continue;
+      }
+      Requirement now = needed.get(skillId);
+      if (now == null) {
+        requirements.remove(skillId);
+      } else {
+        requirements.put(skillId, now);
+      }
+    }
+  }
+
+  private static boolean isFoundation(Requirement requirement) {
+    return requirement.origin() == RequirementOrigin.PREREQUISITE;
+  }
+
   private void requireGoal() {
     if (goal == null) {
       throw new IllegalStateException("Set a goal before changing what it requires");
@@ -216,6 +249,13 @@ public final class Learner {
 
   public Collection<Requirement> requirements() {
     return Collections.unmodifiableCollection(requirements.values());
+  }
+
+  /** What the goal or the learner asked for, without the foundations that came along. */
+  public List<Requirement> statedRequirements() {
+    return requirements.values().stream()
+        .filter(requirement -> !isFoundation(requirement))
+        .toList();
   }
 
   /** The requirements the learner set themselves. */

@@ -99,7 +99,8 @@ LLM is unavailable the rule-based interpreter answers and `analysis.notice` says
 
 Setting the same goal again (same kind, title and description, or the same template) is a retry of
 its interpretation, not a new direction: requirements the learner set by hand in the gap are kept,
-and skills the learner removed from the gap stay removed. A different goal starts from its own
+and skills the learner removed from the gap stay removed, together with the foundations that only
+they needed. A different goal starts from its own
 requirements only.
 
 ## Gap (capability: gap analysis)
@@ -128,7 +129,7 @@ skill the learner stated (knowing Spring Boot implies some Java), otherwise `nul
 |---|---|---|
 | `GET /learners/{id}/gap` | | 200 `GapView` |
 | `PUT /learners/{id}/gap/skills/{skillId}` | `{ "targetLevel" }` | 200 `GapView`; adds the skill to the goal's requirements or changes its target |
-| `DELETE /learners/{id}/gap/skills/{skillId}` | | 200 `GapView`; removes the skill from the requirements |
+| `DELETE /learners/{id}/gap/skills/{skillId}` | | 200 `GapView`; removes the skill from the requirements, and with it the foundations that only this skill needed |
 
 All three answer 409 when the learner has no goal.
 

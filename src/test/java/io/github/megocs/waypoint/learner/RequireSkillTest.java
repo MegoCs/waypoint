@@ -129,6 +129,72 @@ class RequireSkillTest {
   }
 
   @Test
+  void removingASkillRemovesTheFoundationsOnlyItNeeded() {
+    goalRequires("Docker", BEGINNER, TEMPLATE);
+    learners.requireSkill(learnerId, id("Spring Boot"), ADVANCED);
+    assertThat(requirement("Java").origin()).isEqualTo(PREREQUISITE);
+
+    Learner learner = learners.waiveSkill(learnerId, id("Spring Boot"));
+
+    assertThat(learner.requirements())
+        .extracting(Requirement::skillId)
+        .containsExactly(id("Docker"));
+    assertThat(learner.waivedSkills()).containsExactly(id("Spring Boot"));
+  }
+
+  @Test
+  void aFoundationAnotherSkillStillNeedsStaysAtWhatThatSkillNeeds() {
+    goalRequires("TypeScript", INTERMEDIATE, TEMPLATE);
+    learners.requireSkill(learnerId, id("React.js"), ADVANCED);
+    assertThat(levelOf("JavaScript")).isEqualTo(INTERMEDIATE);
+
+    learners.waiveSkill(learnerId, id("React.js"));
+
+    assertThat(requirement("JavaScript"))
+        .isEqualTo(
+            new Requirement(id("JavaScript"), BEGINNER, PREREQUISITE, "Foundation for TypeScript"));
+  }
+
+  @Test
+  void removingASkillLeavesAFoundationTheGoalAsksForItself() {
+    goalRequires("Java", ADVANCED, TEMPLATE);
+    learners.requireSkill(learnerId, id("Spring Boot"), ADVANCED);
+
+    learners.waiveSkill(learnerId, id("Spring Boot"));
+
+    assertThat(requirement("Java").origin()).isEqualTo(TEMPLATE);
+    assertThat(levelOf("Java")).isEqualTo(ADVANCED);
+  }
+
+  @Test
+  void removingAFoundationLeavesTheSkillThatNeedsIt() {
+    goalRequires("Spring Boot", ADVANCED, TEMPLATE);
+
+    Learner learner = learners.waiveSkill(learnerId, id("Java"));
+
+    assertThat(learner.requirements())
+        .extracting(Requirement::skillId)
+        .containsExactly(id("Spring Boot"));
+  }
+
+  @Test
+  void settingTheSameGoalAgainDoesNotBringBackTheFoundationsOfARemovedSkill() {
+    Goal goal = new Goal(GoalKind.STACK, "Something new", "");
+    derivedFromGoal =
+        List.of(
+            new Requirement(id("Docker"), BEGINNER, TEMPLATE, null),
+            new Requirement(id("Spring Boot"), ADVANCED, TEMPLATE, null));
+    learners.setGoal(learnerId, goal);
+    learners.waiveSkill(learnerId, id("Spring Boot"));
+
+    Learner learner = learners.setGoal(learnerId, goal);
+
+    assertThat(learner.requirements())
+        .extracting(Requirement::skillId)
+        .containsExactly(id("Docker"));
+  }
+
+  @Test
   void settingTheSameGoalAgainChangesNothingWhenItIsReadTheSameWay() {
     goalRequires("Spring Boot", ADVANCED, TEMPLATE);
     learners.requireSkill(learnerId, id("Spring Boot"), BEGINNER);

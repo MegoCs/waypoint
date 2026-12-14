@@ -209,7 +209,7 @@ flowchart LR
 ./mvnw verify
 ```
 
-This runs all 946 tests, checks the formatting and writes a coverage report to `target/site/jacoco`. CI
+This runs all 954 tests, checks the formatting and writes a coverage report to `target/site/jacoco`. CI
 does the same on every pull request and also builds the container image. Integration tests run against a
 real PostgreSQL through Testcontainers, so Docker has to be running. `./mvnw spotless:apply` fixes
 formatting.
@@ -221,7 +221,7 @@ formatting.
 | `goal` | 145 | Rule-based interpretation, templates, foundations |
 | `service` | 109 | Use cases against PostgreSQL: fallbacks, concurrent changes, kept gap edits, no LLM call inside a transaction |
 | `web` | 102 | The HTTP API: the whole journey, access keys on every learner route, validation, error responses |
-| `gap`, `learner`, `skill` | 130 | Gap analysis, estimates, the learner profile and its SQL, access keys, the skill graph |
+| `gap`, `learner`, `skill` | 138 | Gap analysis, estimates, the learner profile and its SQL, access keys, the skill graph |
 | Application start | 1 | The context starts and the migrations apply |
 
 No test calls Claude and none needs a credential. Most replace the LLM client with a fake; the tests of

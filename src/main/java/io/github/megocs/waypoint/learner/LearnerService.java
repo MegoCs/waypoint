@@ -16,6 +16,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -139,8 +140,15 @@ public class LearnerService {
    * by hand when the goal stays the same, because those requirements are kept.
    */
   private List<Requirement> withFoundations(Learner learner, Goal goal, List<Requirement> derived) {
-    List<Requirement> kept = learner.pursues(goal) ? learner.manualRequirements() : List.of();
-    return Prerequisites.expand(Stream.concat(derived.stream(), kept.stream()).toList(), graph);
+    if (!learner.pursues(goal)) {
+      return Prerequisites.expand(derived, graph);
+    }
+    // A skill the learner removed must not bring its foundations back either.
+    Set<Integer> waived = learner.waivedSkills();
+    Stream<Requirement> wanted =
+        derived.stream().filter(requirement -> !waived.contains(requirement.skillId()));
+    return Prerequisites.expand(
+        Stream.concat(wanted, learner.manualRequirements().stream()).toList(), graph);
   }
 
   /** Adds a skill to what the goal requires, or changes the level it requires. */
@@ -160,14 +168,21 @@ public class LearnerService {
         "Requirement set: %s at %s".formatted(skill.name(), targetLevel.label()));
   }
 
-  /** Removes a skill from what the goal requires. */
+  /**
+   * Removes a skill from what the goal requires, and with it the foundations that only this skill
+   * needed. Leaving them would keep hours in the plan for a reason that no longer exists.
+   */
   public Learner waiveSkill(UUID learnerId, int skillId) {
     Skill skill = graph.get(skillId);
+    List<Integer> foundations = graph.ancestorsOf(skillId).stream().map(Skill::id).toList();
     return change(
         learnerId,
         learner -> {
           requireGoal(learner);
-          learner.waive(skillId);
+          if (learner.waive(skillId)) {
+            learner.settleFoundations(
+                foundations, Prerequisites.expand(learner.statedRequirements(), graph));
+          }
         },
         "Requirement removed: " + skill.name());
   }
