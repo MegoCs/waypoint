@@ -10,6 +10,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.event.EventListener;
@@ -62,14 +63,14 @@ public class PathService {
    */
   public PathReport generate(UUID learnerId) {
     transaction.executeWithoutResult(status -> {
+      // Lock first, read second: a profile change that holds the lock must be visible in the plan.
+      Optional<LearningPath> existing = paths.findByLearnerIdForUpdate(learnerId);
       Learner learner = loadLearner(learnerId);
       if (learner.goal().isEmpty()) {
         throw new GoalRequiredException();
       }
       LearningPath path =
-          paths
-              .findByLearnerIdForUpdate(learnerId)
-              .orElseGet(() -> LearningPath.start(UUID.randomUUID(), learnerId, now()));
+          existing.orElseGet(() -> LearningPath.start(UUID.randomUUID(), learnerId, now()));
       String reason =
           path.revision() == 0
               ? "Path created for goal \"%s\"".formatted(learner.goal().orElseThrow().title())
