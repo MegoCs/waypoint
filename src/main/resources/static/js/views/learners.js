@@ -33,10 +33,16 @@ export function mountLearnerPicker(container, store, actions) {
   });
 }
 
-/** The name, with the start of the id when two profiles share it. */
-function optionLabel({ id, displayName }, profiles) {
-  const isShared = profiles.some((other) => other.id !== id && other.displayName === displayName);
-  return isShared ? `${displayName} (${id.slice(0, 8)})` : displayName;
+const nameAndGoal = ({ displayName, goalTitle }) =>
+  goalTitle ? `${displayName} (${goalTitle})` : displayName;
+
+/** The name and goal, with the start of the id when two profiles have both in common. */
+function optionLabel(profile, profiles) {
+  const label = nameAndGoal(profile);
+  const isShared = profiles.some(
+    (other) => other.id !== profile.id && nameAndGoal(other) === label,
+  );
+  return isShared ? `${label}, ${profile.id.slice(0, 8)}` : label;
 }
 
 export function mountNewLearner(container, store, actions) {

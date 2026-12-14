@@ -12,7 +12,7 @@ import {
 import { h, replace } from '../dom.js';
 import { createSkillPicker } from '../skill-picker.js';
 import { watch } from '../store.js';
-import { isStorageKept } from '../profiles.js';
+import { isStorageKept } from '../storage.js';
 import { accessCopier, profileForm } from './learners.js';
 
 export function mountProfile(container, store, actions) {

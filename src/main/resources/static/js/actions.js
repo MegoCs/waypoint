@@ -10,8 +10,8 @@ import {
   isKeyExplained,
   markKeyExplained,
   onProfilesChangedElsewhere,
+  refreshProfile,
   rememberProfile,
-  renameProfile,
   selectedProfileId,
   selectProfile,
   storedProfiles,
@@ -76,7 +76,14 @@ export function createActions(store) {
   /** Re-reads the parts named, which the service may have changed as a consequence. */
   async function reread(id, ...parts) {
     const values = await Promise.all(parts.map((part) => api[part](id)));
-    store.update(Object.fromEntries(parts.map((part, index) => [part, values[index]])));
+    const read = Object.fromEntries(parts.map((part, index) => [part, values[index]]));
+    store.update(read.learner ? { ...read, ...current(read.learner) } : read);
+  }
+
+  /** The state for a learner as just read, with the picker's name and goal brought up to date. */
+  function current(learner) {
+    refreshProfile(learner);
+    return { learner, profiles: storedProfiles() };
   }
 
   /** Shows the profile, or that the service refuses it; the learner then decides what to do. */
@@ -94,11 +101,9 @@ export function createActions(store) {
       ? await Promise.all([api.gap(id), api.path(id)])
       : [null, null];
     selectProfile(id);
-    renameProfile(id, learner.displayName);
     store.update({
-      profiles: storedProfiles(),
+      ...current(learner),
       refused: null,
-      learner,
       gap,
       path,
       creating: false,
@@ -237,7 +242,7 @@ export function createActions(store) {
     createLearner: (profile) =>
       perform({ label: 'Creating the profile…' }, async () => {
         const { accessKey, learner } = await api.createLearner(profile);
-        rememberProfile({ ...learner, accessKey });
+        rememberProfile(learner, accessKey);
         store.update({ profiles: storedProfiles() });
         await open(learner.id);
       }),
@@ -248,7 +253,7 @@ export function createActions(store) {
         const learner = await api.learnerWithKey(id, accessKey).catch((error) => {
           throw isRefusal(error) ? rejectedAccess(error) : error;
         });
-        rememberProfile({ ...learner, accessKey });
+        rememberProfile(learner, accessKey);
         store.update({ profiles: storedProfiles() });
         await open(learner.id);
       }),
@@ -268,9 +273,7 @@ export function createActions(store) {
     updateLearner: (profile) =>
       perform({ label: 'Saving…' }, async () => {
         const { id } = store.state.learner;
-        const learner = await api.updateLearner(id, profile);
-        renameProfile(id, learner.displayName);
-        store.update({ learner, profiles: storedProfiles() });
+        store.update(current(await api.updateLearner(id, profile)));
         await reread(id, 'path');
         const completion = store.state.path?.progress.projectedCompletion;
         return (
@@ -300,7 +303,7 @@ export function createActions(store) {
       const label = usesAgent ? 'Asking the AI what this goal takes…' : 'Setting the goal…';
       return perform({ label, usesAgent }, async () => {
         const { learner, path: before } = store.state;
-        store.update({ learner: await api.setGoal(learner.id, goal) });
+        store.update(current(await api.setGoal(learner.id, goal)));
         clearCoachNotice(learner.id);
         await reread(learner.id, 'gap', 'path');
         store.update({ tab: 'gap' });

@@ -5,7 +5,7 @@ export const INITIAL_STATE = {
   /** Reference data: the skill graph and the goal templates. */
   skills: [],
   templates: [],
-  /** The profiles this browser has a key for: [{ id, displayName, accessKey }]. */
+  /** The profiles this browser has a key for: [{ id, displayName, goalTitle, accessKey }]. */
   profiles: [],
   /** A stored profile the service would not open, { id, displayName, status }, or null. */
   refused: null,
