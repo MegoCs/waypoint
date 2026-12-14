@@ -68,7 +68,6 @@ class ServiceEndpointsTest {
   @ParameterizedTest
   @CsvSource({
     "get,    /api/v1/skills,                             200",
-    "get,    /api/v1/learners,                           200",
     "post,   /api/v1/learners,                           201 400 404",
     "get,    /api/v1/learners/{learnerId},               200 400 404",
     "delete, /api/v1/learners/{learnerId},               204 400 404 409",

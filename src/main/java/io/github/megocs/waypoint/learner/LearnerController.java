@@ -12,7 +12,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.net.URI;
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.hibernate.validator.constraints.Range;
@@ -68,9 +67,6 @@ class LearnerController {
       @NotNull @LearnableLevel Proficiency level,
       @Nullable @Range(min = 0, max = 60) BigDecimal yearsOfExperience) {}
 
-  record LearnerSummaryView(
-      UUID id, String displayName, @Nullable String goalTitle, Instant createdAt) {}
-
   @PostMapping
   @Operation(summary = "Register a learner, optionally with their skills")
   @ApiResponse(responseCode = "201", description = "Created")
@@ -86,16 +82,6 @@ class LearnerController {
             .buildAndExpand(learner.id())
             .toUri();
     return ResponseEntity.created(location).body(view(learner));
-  }
-
-  @GetMapping
-  @Operation(summary = "All learners, for picking one")
-  List<LearnerSummaryView> listLearners() {
-    return learners.list().stream()
-        .map(summary ->
-            new LearnerSummaryView(
-                summary.id(), summary.displayName(), summary.goalTitle(), summary.createdAt()))
-        .toList();
   }
 
   @GetMapping("/{learnerId}")

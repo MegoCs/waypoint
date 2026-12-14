@@ -93,27 +93,10 @@ class LearnerApiTest {
   }
 
   @Test
-  void listShowsEachLearnerWithTheirGoal() {
-    String withoutGoal = api.registerAda();
-    String withGoal = api.registerAda();
-    api.put(withGoal + "/goal", "{ \"templateId\": \"backend-java\" }");
+  void learnersCannotBeListed() {
+    api.registerAda();
 
-    MvcTestResult list = api.get("/learners");
-
-    assertThat(list)
-        .hasStatusOk()
-        .bodyJson()
-        .hasPathSatisfying(
-            "$[0]",
-            it ->
-                assertThat(it)
-                    .asMap()
-                    .containsOnlyKeys("id", "displayName", "goalTitle", "createdAt"))
-        .hasPathSatisfying(
-            goalTitleOf(withoutGoal), it -> assertThat(it).asArray().containsExactly((Object) null))
-        .hasPathSatisfying(
-            goalTitleOf(withGoal),
-            it -> assertThat(it).asArray().containsExactly("Backend Engineer (Java)"));
+    assertThat(api.get("/learners")).hasStatus(405).bodyText().doesNotContain("Ada");
   }
 
   @Test
@@ -127,10 +110,5 @@ class LearnerApiTest {
     assertThat(api.get(ada)).hasStatus(404);
     assertThat(api.get(ada + "/path")).hasStatus(404);
     assertThat(api.delete(ada)).hasStatus(404);
-  }
-
-  private static String goalTitleOf(String learner) {
-    return "$[?(@.id == '%s')].goalTitle"
-        .formatted(learner.substring(learner.lastIndexOf('/') + 1));
   }
 }
