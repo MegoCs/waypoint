@@ -80,8 +80,8 @@ final class AnthropicLlmClient implements LlmClient {
       T answer =
           message.content().stream()
               .flatMap(block -> block.text().stream())
+              .map(text -> text.text())
               .findFirst()
-              .map(text -> text.text()) // empty when the text is the JSON literal null
               .orElseThrow(() ->
                   new LlmException(
                       LlmException.Kind.INVALID_RESPONSE, "Claude returned no text content"));
@@ -91,7 +91,8 @@ final class AnthropicLlmClient implements LlmClient {
           message.usage().inputTokens(),
           message.usage().outputTokens());
       return answer;
-    } catch (AnthropicInvalidDataException e) {
+    } catch (AnthropicInvalidDataException | NullPointerException e) {
+      // The SDK reports text that is the JSON literal null with a NullPointerException.
       throw new LlmException(
           LlmException.Kind.INVALID_RESPONSE, "Claude's answer did not match the schema", e);
     }
