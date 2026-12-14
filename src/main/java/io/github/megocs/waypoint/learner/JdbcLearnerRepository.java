@@ -155,23 +155,6 @@ class JdbcLearnerRepository implements LearnerRepository {
   }
 
   @Override
-  public List<Summary> findAllSummaries() {
-    return jdbc.sql(
-            """
-            select id, display_name, goal_title, created_at
-            from learner
-            order by lower(display_name), created_at
-            """)
-        .query((rs, rowNum) ->
-            new Summary(
-                rs.getObject("id", UUID.class),
-                rs.getString("display_name"),
-                rs.getString("goal_title"),
-                rs.getTimestamp("created_at").toInstant()))
-        .list();
-  }
-
-  @Override
   public void insert(Learner learner) {
     jdbc.sql(
             """

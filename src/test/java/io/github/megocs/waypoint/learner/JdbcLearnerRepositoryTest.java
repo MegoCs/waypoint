@@ -2,7 +2,6 @@ package io.github.megocs.waypoint.learner;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
-import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.megocs.waypoint.TestcontainersConfiguration;
 import io.github.megocs.waypoint.goal.Goal;
@@ -148,23 +147,6 @@ class JdbcLearnerRepositoryTest {
     assertThat(rowsOf("learner_skill", grace)).isEqualTo(1);
     assertThat(rowsOf("goal_requirement", grace)).isEqualTo(1);
     assertThat(rowsOf("waived_skill", grace)).isEqualTo(1);
-  }
-
-  @Test
-  void summariesAreOrderedByNameWhateverTheCase() {
-    learners.insert(register("grace"));
-    storedWithGoal("Linus");
-    learners.insert(register("Ada"));
-
-    assertThat(learners.findAllSummaries())
-        .extracting(
-            LearnerRepository.Summary::displayName,
-            LearnerRepository.Summary::goalTitle,
-            LearnerRepository.Summary::createdAt)
-        .containsExactly(
-            tuple("Ada", null, REGISTERED_AT),
-            tuple("grace", null, REGISTERED_AT),
-            tuple("Linus", "Learn Java", REGISTERED_AT));
   }
 
   private static Learner register(String name) {

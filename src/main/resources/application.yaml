@@ -23,6 +23,12 @@ spring:
         cachecontrol:
           no-cache: true
 
+logging:
+  level:
+    # At INFO, Tomcat logs a header line it cannot parse in full. If that is the Authorization
+    # header, for example with a control character pasted behind the key, the log has the key.
+    org.apache.coyote.http11.Http11Processor: warn
+
 server:
   shutdown: graceful
   forward-headers-strategy: framework

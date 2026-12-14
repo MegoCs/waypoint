@@ -2,6 +2,7 @@ package io.github.megocs.waypoint.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -68,14 +69,13 @@ class ServiceEndpointsTest {
   @ParameterizedTest
   @CsvSource({
     "get,    /api/v1/skills,                             200",
-    "get,    /api/v1/learners,                           200",
     "post,   /api/v1/learners,                           201 400 404",
-    "get,    /api/v1/learners/{learnerId},               200 400 404",
-    "delete, /api/v1/learners/{learnerId},               204 400 404 409",
-    "put,    /api/v1/learners/{learnerId}/goal,          200 400 404 409",
-    "get,    /api/v1/learners/{learnerId}/gap,           200 400 404 409",
-    "get,    /api/v1/learners/{learnerId}/path,          200 400 404",
-    "post,   /api/v1/learners/{learnerId}/path,          200 400 404 409"
+    "get,    /api/v1/learners/{learnerId},               200 400 401 403 404",
+    "delete, /api/v1/learners/{learnerId},               204 400 401 403 404 409",
+    "put,    /api/v1/learners/{learnerId}/goal,          200 400 401 403 404 409",
+    "get,    /api/v1/learners/{learnerId}/gap,           200 400 401 403 404 409",
+    "get,    /api/v1/learners/{learnerId}/path,          200 400 401 403 404",
+    "post,   /api/v1/learners/{learnerId}/path,          200 400 401 403 404 409"
   })
   void openApiDocumentListsTheAnswersOfEachOperation(String method, String path, String statuses) {
     assertThat(mvc.get().uri("/v3/api-docs"))
@@ -121,6 +121,44 @@ class ServiceEndpointsTest {
                     .asMap()
                     .containsOnlyKeys("type", "title", "status", "detail", "instance", "errors"))
         .hasPath("$.components.schemas.FieldViolation.properties.field");
+  }
+
+  @Test
+  void openApiDocumentAsksForTheAccessKeyOnlyWhereItIsNeeded() {
+    assertThat(mvc.get().uri("/v3/api-docs"))
+        .bodyJson()
+        .hasPathSatisfying(
+            "$.components.securitySchemes.accessKey",
+            it ->
+                assertThat(it)
+                    .asMap()
+                    .containsEntry("type", "http")
+                    .containsEntry("scheme", "bearer"))
+        .hasPathSatisfying(
+            "$.paths['/api/v1/learners/{learnerId}'].get.security",
+            it -> assertThat(it).isEqualTo(List.of(Map.of("accessKey", List.of()))))
+        .hasPathSatisfying(
+            "$.paths['/api/v1/learners/{learnerId}/path'].post.security",
+            it -> assertThat(it).isEqualTo(List.of(Map.of("accessKey", List.of()))))
+        .hasPath("$.components.responses.Unauthorized.headers['WWW-Authenticate']")
+        .doesNotHavePath("$.paths['/api/v1/learners'].post.security")
+        .doesNotHavePath("$.paths['/api/v1/skills'].get.security");
+  }
+
+  @Test
+  void openApiDocumentDescribesTheAnswerToARegistration() {
+    assertThat(mvc.get().uri("/v3/api-docs"))
+        .bodyJson()
+        .hasPathSatisfying(
+            "$.components.schemas.RegisteredLearnerView.properties.accessKey.type",
+            it -> assertThat(it).isEqualTo("string"))
+        .hasPathSatisfying(
+            "$.components.schemas.RegisteredLearnerView.properties.learner['$ref']",
+            it -> assertThat(it).isEqualTo("#/components/schemas/LearnerView"))
+        .doesNotHavePath("$.components.schemas.AccessKey")
+        .extractingPath(
+            "$.paths['/api/v1/learners'].post.responses['201'].content['application/json'].schema['$ref']")
+        .isEqualTo("#/components/schemas/RegisteredLearnerView");
   }
 
   @Test

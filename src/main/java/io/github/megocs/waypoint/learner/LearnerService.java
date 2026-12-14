@@ -66,10 +66,6 @@ public class LearnerService {
     return transaction.execute(status -> load(learnerId));
   }
 
-  public List<LearnerRepository.Summary> list() {
-    return learners.findAllSummaries();
-  }
-
   public Learner updateProfile(UUID learnerId, String displayName, int weeklyHours) {
     // Availability changes the schedule but not the steps, so no LearnerChanged is published.
     return change(

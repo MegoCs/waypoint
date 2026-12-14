@@ -4,6 +4,7 @@ import io.github.megocs.waypoint.skill.LearnableLevel;
 import io.github.megocs.waypoint.skill.Proficiency;
 import io.github.megocs.waypoint.skill.SkillGraph;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -12,7 +13,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.net.URI;
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.hibernate.validator.constraints.Range;
@@ -35,10 +35,12 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 @Tag(name = "Learners")
 class LearnerController {
 
+  private final LearnerRegistration registration;
   private final LearnerService learners;
   private final SkillGraph graph;
 
-  LearnerController(LearnerService learners, SkillGraph graph) {
+  LearnerController(LearnerRegistration registration, LearnerService learners, SkillGraph graph) {
+    this.registration = registration;
     this.learners = learners;
     this.graph = graph;
   }
@@ -68,34 +70,31 @@ class LearnerController {
       @NotNull @LearnableLevel Proficiency level,
       @Nullable @Range(min = 0, max = 60) BigDecimal yearsOfExperience) {}
 
-  record LearnerSummaryView(
-      UUID id, String displayName, @Nullable String goalTitle, Instant createdAt) {}
+  record RegisteredLearnerView(
+      @Schema(
+              type = "string",
+              description =
+                  "Opens this learner; every other request for them has to send it. Shown only here.")
+          AccessKey accessKey,
+      LearnerView learner) {}
 
   @PostMapping
   @Operation(summary = "Register a learner, optionally with their skills")
   @ApiResponse(responseCode = "201", description = "Created")
-  ResponseEntity<LearnerView> registerLearner(@Valid @RequestBody RegisterLearnerRequest request) {
+  ResponseEntity<RegisteredLearnerView> registerLearner(
+      @Valid @RequestBody RegisterLearnerRequest request) {
     List<LearnerSkill> skills =
         request.skills() == null
             ? List.of()
             : request.skills().stream().map(StatedSkill::toLearnerSkill).toList();
-    Learner learner = learners.register(request.displayName(), request.weeklyHours(), skills);
+    var registered = registration.register(request.displayName(), request.weeklyHours(), skills);
     URI location =
         ServletUriComponentsBuilder.fromCurrentRequestUri()
             .path("/{id}")
-            .buildAndExpand(learner.id())
+            .buildAndExpand(registered.learner().id())
             .toUri();
-    return ResponseEntity.created(location).body(view(learner));
-  }
-
-  @GetMapping
-  @Operation(summary = "All learners, for picking one")
-  List<LearnerSummaryView> listLearners() {
-    return learners.list().stream()
-        .map(summary ->
-            new LearnerSummaryView(
-                summary.id(), summary.displayName(), summary.goalTitle(), summary.createdAt()))
-        .toList();
+    return ResponseEntity.created(location)
+        .body(new RegisteredLearnerView(registered.accessKey(), view(registered.learner())));
   }
 
   @GetMapping("/{learnerId}")

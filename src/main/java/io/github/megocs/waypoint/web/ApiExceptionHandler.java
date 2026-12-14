@@ -3,6 +3,7 @@ package io.github.megocs.waypoint.web;
 import io.github.megocs.waypoint.learner.GoalRequiredException;
 import io.github.megocs.waypoint.learner.LearnerNotFoundException;
 import io.github.megocs.waypoint.learner.StaleLearnerException;
+import io.github.megocs.waypoint.learner.WrongAccessKeyException;
 import io.github.megocs.waypoint.path.PathNotFoundException;
 import io.github.megocs.waypoint.path.StepNotFoundException;
 import io.github.megocs.waypoint.skill.UnknownSkillException;
@@ -50,6 +51,18 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   })
   ProblemDetail notFound(RuntimeException e) {
     return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+  }
+
+  @ExceptionHandler(MissingAccessKeyException.class)
+  ResponseEntity<ProblemDetail> accessKeyMissing(MissingAccessKeyException e) {
+    return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+        .header(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
+        .body(ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, e.getMessage()));
+  }
+
+  @ExceptionHandler(WrongAccessKeyException.class)
+  ProblemDetail accessKeyWrong(WrongAccessKeyException e) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.getMessage());
   }
 
   @ExceptionHandler(GoalRequiredException.class)

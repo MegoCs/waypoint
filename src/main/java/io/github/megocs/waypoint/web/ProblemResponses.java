@@ -4,11 +4,14 @@ import io.swagger.v3.core.converter.ModelConverters;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.PathItem.HttpMethod;
+import io.swagger.v3.oas.models.headers.Header;
 import io.swagger.v3.oas.models.media.Content;
 import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.Schema;
+import io.swagger.v3.oas.models.media.StringSchema;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import org.springdoc.core.customizers.OpenApiCustomizer;
+import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 
 /**
@@ -19,10 +22,18 @@ import org.springframework.stereotype.Component;
 @Component
 class ProblemResponses implements OpenApiCustomizer {
 
-  private static final String LEARNER = "/api/v1/learners/{learnerId}";
-
   private enum Reusable {
     BAD_REQUEST("400", "BadRequest", "The request is malformed or a value in it was rejected"),
+    UNAUTHORIZED("401", "Unauthorized", "The request carries no access key") {
+      @Override
+      ApiResponse definition() {
+        return super.definition()
+            .addHeaderObject(
+                HttpHeaders.WWW_AUTHENTICATE,
+                new Header().description("Always Bearer").schema(new StringSchema()));
+      }
+    },
+    FORBIDDEN("403", "Forbidden", "The access key is not this learner's key"),
     NOT_FOUND("404", "NotFound", "Something the request refers to does not exist"),
     CONFLICT("409", "Conflict", "The learner has no goal yet, or was changed by another request");
 
@@ -36,7 +47,7 @@ class ProblemResponses implements OpenApiCustomizer {
       this.description = description;
     }
 
-    private ApiResponse definition() {
+    ApiResponse definition() {
       var problem = new Schema<>().$ref("#/components/schemas/Problem");
       return new ApiResponse()
           .description(description)
@@ -76,9 +87,15 @@ class ProblemResponses implements OpenApiCustomizer {
     if (refersById || (method == HttpMethod.POST && path.equals("/api/v1/learners"))) {
       Reusable.NOT_FOUND.addTo(operation);
     }
+    boolean needsKey = path.startsWith(AccessKeyInterceptor.LEARNER);
+    if (needsKey) {
+      Reusable.UNAUTHORIZED.addTo(operation);
+      Reusable.FORBIDDEN.addTo(operation);
+    }
     // Changes can lose a race; reading conflicts only where there is nothing to read without a
     // goal.
-    if (path.startsWith(LEARNER) && (method != HttpMethod.GET || path.equals(LEARNER + "/gap"))) {
+    boolean readsGap = path.equals(AccessKeyInterceptor.LEARNER + "/gap");
+    if (needsKey && (method != HttpMethod.GET || readsGap)) {
       Reusable.CONFLICT.addTo(operation);
     }
   }

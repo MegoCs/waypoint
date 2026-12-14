@@ -2,9 +2,12 @@ package io.github.megocs.waypoint.web;
 
 import io.github.megocs.waypoint.skill.LearnableLevel;
 import io.github.megocs.waypoint.skill.Proficiency;
+import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.media.Schema;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.tags.Tag;
 import java.lang.annotation.Annotation;
 import java.util.List;
@@ -18,6 +21,8 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration(proxyBeanMethods = false)
 class OpenApiConfiguration {
+
+  private static final String ACCESS_KEY = "accessKey";
 
   /**
    * The tags are in the order of a learner's journey, which is how the documentation lists them.
@@ -36,9 +41,19 @@ class OpenApiConfiguration {
                     """
                     Turns a developer's skills and a goal into a learning path: skill profile, gap \
                     analysis, an ordered path with effort estimates, progress with replanning, and \
-                    LLM features that fall back to rules when the LLM is unavailable. Errors are \
-                    RFC 9457 problem details.\
+                    LLM features that fall back to rules when the LLM is unavailable. Registering a \
+                    learner returns the access key that every other request for that learner has to \
+                    send. Errors are RFC 9457 problem details.\
                     """))
+        .components(
+            new Components()
+                .addSecuritySchemes(
+                    ACCESS_KEY,
+                    new SecurityScheme()
+                        .type(SecurityScheme.Type.HTTP)
+                        .scheme("bearer")
+                        .description(
+                            "The learner's access key, as returned once when they registered")))
         .tags(
             List.of(
                 tag("Reference data", "The skill graph and the ready-made goals"),
@@ -50,6 +65,19 @@ class OpenApiConfiguration {
 
   private static Tag tag(String name, String description) {
     return new Tag().name(name).description(description);
+  }
+
+  /** Documents the rule of {@link AccessKeyInterceptor}, which applies to paths as well. */
+  @Bean
+  OpenApiCustomizer learnersNeedTheirAccessKey() {
+    return api ->
+        api.getPaths()
+            .forEach((path, item) -> {
+              if (path.startsWith(AccessKeyInterceptor.LEARNER)) {
+                var accessKey = new SecurityRequirement().addList(ACCESS_KEY);
+                item.readOperations().forEach(operation -> operation.addSecurityItem(accessKey));
+              }
+            });
   }
 
   /**
