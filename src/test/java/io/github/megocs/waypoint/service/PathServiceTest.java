@@ -160,6 +160,19 @@ class PathServiceTest extends ServiceIntegrationTest {
     }
 
     @Test
+    void adviceThatTheProfileStoppedSupportingMeanwhileIsNotUsed() {
+      UUID learnerId = registerWithJavaBackendGoal();
+      llm.answer(AgentAnswers.TAILORING, AgentAnswers.tailorEveryStep("For you", 40, CSHARP));
+      llm.during(() -> learners.forgetSkill(learnerId, CSHARP));
+
+      PathReport report = paths.generate(learnerId);
+
+      assertThat(tailored(report)).isEmpty();
+      assertThat(changes(report, PathChange.Kind.EFFORT_ADJUSTED)).isEmpty();
+      assertThat(report.notice()).contains("changed while the coach was working");
+    }
+
+    @Test
     void needsAPath() {
       UUID learnerId = registerWithJavaBackendGoal();
 

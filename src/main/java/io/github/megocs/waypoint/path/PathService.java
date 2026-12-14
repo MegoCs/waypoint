@@ -1,5 +1,6 @@
 package io.github.megocs.waypoint.path;
 
+import io.github.megocs.waypoint.learner.AdviceBasis;
 import io.github.megocs.waypoint.learner.GoalRequiredException;
 import io.github.megocs.waypoint.learner.Learner;
 import io.github.megocs.waypoint.learner.LearnerChanged;
@@ -22,13 +23,18 @@ import org.springframework.transaction.support.TransactionOperations;
  *
  * <p>Planning is deterministic and runs inside a transaction. Tailoring calls an LLM and can take
  * many seconds or fail, so it always runs between transactions: the plan is committed first, and
- * whatever the coach returns is applied to the path as it is by then.
+ * whatever the coach returns is applied to the path as it is by then, unless the learner changed in
+ * a way that the advice does not survive.
  */
 @Service
 public class PathService {
 
   /** Steps tailored per request; keeps one LLM call small enough to be quick and reviewable. */
   static final int TAILORING_BATCH_SIZE = 8;
+
+  private static final String ADVICE_OUTDATED =
+      "Your goal or skills changed while the coach was working, so its advice was not used."
+          + " Ask for tailored steps again.";
 
   /** Changes per report; switching between two goal templates alone can record some 35. */
   private static final int RECENT_CHANGES = 50;
@@ -138,10 +144,14 @@ public class PathService {
           paths
               .findByLearnerIdForUpdate(learnerId)
               .orElseThrow(() -> new PathNotFoundException(learnerId));
+      Learner learner = loadLearner(learnerId);
+      if (!coaching.advice().isEmpty() && !AdviceBasis.of(batch.learner()).stillHoldsFor(learner)) {
+        return report(learner, path, ADVICE_OUTDATED);
+      }
       if (path.tailor(coaching.advice(), now()) > 0) {
         paths.save(path);
       }
-      return report(loadLearner(learnerId), path, coaching.notice());
+      return report(learner, path, coaching.notice());
     });
   }
 
