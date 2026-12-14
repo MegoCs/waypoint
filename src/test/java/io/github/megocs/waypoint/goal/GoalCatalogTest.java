@@ -76,6 +76,49 @@ class GoalCatalogTest {
         .contains(templateId);
   }
 
+  @ParameterizedTest
+  @CsvSource({
+    "ROLE, Frontend Engineer, frontend-react",
+    "ROLE, DevOps Engineer, devops-engineer",
+    "ROLE, Platform Engineer, devops-engineer",
+    "ROLE, Data Engineer, data-engineer",
+    "ROLE, AI Engineer, ai-engineer",
+    "ROLE, QA Engineer, qa-automation",
+    "ROLE, Full-stack Engineer, fullstack-typescript",
+    "STACK, Flutter, stack-flutter",
+    "STACK, Learn Kotlin, stack-android-kotlin",
+    "PROJECT, Build a SaaS, project-saas",
+  })
+  void aPlainTitleNeedsOnlyOneTellingKeyword(GoalKind kind, String title, String templateId) {
+    assertThat(catalog.bestMatch(new Goal(kind, title, "")))
+        .map(GoalTemplate::id)
+        .contains(templateId);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "PROJECT, Launch a podcast",
+    "PROJECT, Scan old family documents",
+    "ROLE, Real estate agent",
+    "ROLE, Quality manager",
+    "STACK, React Native",
+    "STACK, React Native mobile apps",
+    "ROLE, React Native developer",
+  })
+  void oneEverydayWordIsNotEnough(GoalKind kind, String title) {
+    assertThat(catalog.bestMatch(new Goal(kind, title, ""))).isEmpty();
+  }
+
+  @Test
+  void everydayWordsStillCountTogetherWithOtherKeywords() {
+    assertThat(catalog.bestMatch(new Goal(GoalKind.PROJECT, "Launch my startup", "")))
+        .map(GoalTemplate::id)
+        .contains("project-saas");
+    assertThat(catalog.bestMatch(new Goal(GoalKind.ROLE, "Builder of AI agents", "")))
+        .map(GoalTemplate::id)
+        .contains("ai-engineer");
+  }
+
   @Test
   void readsTheDescriptionAsWellAsTheTitle() {
     var goal = new Goal(GoalKind.ROLE, "My next job", "Backend work on the JVM, mostly Java.");
