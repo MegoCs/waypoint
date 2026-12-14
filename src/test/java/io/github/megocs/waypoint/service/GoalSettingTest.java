@@ -2,6 +2,7 @@ package io.github.megocs.waypoint.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.megocs.waypoint.agent.AgentAnswers;
 import io.github.megocs.waypoint.agent.LlmException;
@@ -114,6 +115,92 @@ class GoalSettingTest extends ServiceIntegrationTest {
     Learner learner = learners.setGoal(learnerId, GOAL);
 
     assertThat(learner.requirements()).extracting(Requirement::skillId).containsExactly(GIT);
+  }
+
+  @Test
+  void askingTheAiAgainKeepsWhatTheLearnerChangedInTheGap() {
+    UUID learnerId = registerCsharpDeveloper();
+    llm.fail(AgentAnswers.GOAL, new LlmException(LlmException.Kind.OVERLOADED, "busy"));
+    learners.setGoal(learnerId, GOAL);
+    learners.requireSkill(learnerId, SPRING_BOOT, Proficiency.BEGINNER);
+    learners.requireSkill(learnerId, KUBERNETES, Proficiency.BEGINNER);
+    learners.requireSkill(learnerId, GIT, Proficiency.BEGINNER);
+    learners.waiveSkill(learnerId, GIT);
+
+    llm.answer(
+        AgentAnswers.goal(
+            "Spring in containers.",
+            Map.of(
+                SPRING_BOOT, Proficiency.EXPERT,
+                DOCKER, Proficiency.BEGINNER,
+                GIT, Proficiency.ADVANCED)));
+    Learner learner = learners.setGoal(learnerId, GOAL);
+
+    assertThat(learner.goalAnalysis().orElseThrow().source()).isEqualTo(GoalAnalysis.Source.AGENT);
+    assertThat(learner.requirements())
+        .extracting(Requirement::skillId, Requirement::targetLevel, Requirement::origin)
+        .contains(
+            tuple(SPRING_BOOT, Proficiency.BEGINNER, RequirementOrigin.MANUAL),
+            tuple(KUBERNETES, Proficiency.BEGINNER, RequirementOrigin.MANUAL),
+            tuple(DOCKER, Proficiency.BEGINNER, RequirementOrigin.AGENT));
+    assertThat(learner.requirementFor(GIT)).isEmpty();
+    assertThat(learner.requirements())
+        .as("the foundation that the learner's own requirement brings along")
+        .extracting(Requirement::rationale)
+        .contains("Foundation for Kubernetes");
+  }
+
+  @Test
+  void aWaivedFoundationStaysAwayWhenTheSameTemplateIsPickedAgain() {
+    UUID learnerId = registerCsharpDeveloper();
+    learners.setGoalFromTemplate(learnerId, "backend-java");
+    learners.requireSkill(learnerId, KUBERNETES, Proficiency.INTERMEDIATE);
+    Requirement foundation =
+        learners.get(learnerId).requirements().stream()
+            .filter(requirement -> "Foundation for Kubernetes".equals(requirement.rationale()))
+            .findFirst()
+            .orElseThrow();
+    learners.waiveSkill(learnerId, foundation.skillId());
+    Learner before = learners.get(learnerId);
+
+    Learner after = learners.setGoalFromTemplate(learnerId, "backend-java");
+
+    assertThat(after.requirementFor(foundation.skillId())).isEmpty();
+    assertThat(after.requirements()).containsExactlyElementsOf(before.requirements());
+  }
+
+  @Test
+  void anotherGoalForgetsTheGapEdits() {
+    UUID learnerId = registerWithJavaBackendGoal();
+    learners.requireSkill(learnerId, KUBERNETES, Proficiency.ADVANCED);
+    learners.waiveSkill(learnerId, GIT);
+    llm.answer(AgentAnswers.goal("Just Git.", Map.of(GIT, Proficiency.BEGINNER)));
+
+    Learner elsewhere = learners.setGoal(learnerId, GOAL);
+    assertThat(elsewhere.requirements()).extracting(Requirement::skillId).containsExactly(GIT);
+
+    Learner back = learners.setGoalFromTemplate(learnerId, "backend-java");
+    assertThat(back.requirements())
+        .extracting(Requirement::skillId)
+        .contains(GIT)
+        .doesNotContain(KUBERNETES);
+  }
+
+  @Test
+  void aGapEditMadeWhileTheAiIsAskedAgainIsKept() {
+    UUID learnerId = registerCsharpDeveloper();
+    llm.answer(AgentAnswers.goal("Java.", Map.of(JAVA, Proficiency.BEGINNER)));
+    learners.setGoal(learnerId, GOAL);
+    llm.answer(AgentAnswers.goal("Java.", Map.of(JAVA, Proficiency.BEGINNER)));
+    llm.during(() -> {
+      learners.waiveSkill(learnerId, JAVA);
+      learners.requireSkill(learnerId, DOCKER, Proficiency.BEGINNER);
+    });
+
+    Learner learner = learners.setGoal(learnerId, GOAL);
+
+    assertThat(learner.requirementFor(JAVA)).isEmpty();
+    assertThat(learner.requirementFor(DOCKER)).isPresent();
   }
 
   @Test

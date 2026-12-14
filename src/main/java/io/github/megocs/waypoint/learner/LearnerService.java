@@ -18,6 +18,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
@@ -130,11 +131,20 @@ public class LearnerService {
       learner.pursue(
           goal,
           interpretation.analysis(),
-          Prerequisites.expand(interpretation.requirements(), graph));
+          withFoundations(learner, goal, interpretation.requirements()));
       learners.update(learner);
       announce(learner, "Goal set: " + goal.title(), before);
       return load(learnerId);
     });
+  }
+
+  /**
+   * Adds the foundations of everything the goal will require. That includes what the learner added
+   * by hand when the goal stays the same, because those requirements are kept.
+   */
+  private List<Requirement> withFoundations(Learner learner, Goal goal, List<Requirement> derived) {
+    List<Requirement> kept = learner.pursues(goal) ? learner.manualRequirements() : List.of();
+    return Prerequisites.expand(Stream.concat(derived.stream(), kept.stream()).toList(), graph);
   }
 
   /** Adds a skill to what the goal requires, or changes the level it requires. */

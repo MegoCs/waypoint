@@ -128,6 +128,33 @@ class RequireSkillTest {
         .containsExactlyInAnyOrder(id("Spring Boot"), id("PostgreSQL"), id("SQL"));
   }
 
+  @Test
+  void settingTheSameGoalAgainChangesNothingWhenItIsReadTheSameWay() {
+    goalRequires("Spring Boot", ADVANCED, TEMPLATE);
+    learners.requireSkill(learnerId, id("Spring Boot"), BEGINNER);
+    learners.requireSkill(learnerId, id("React.js"), INTERMEDIATE);
+    learners.waiveSkill(learnerId, id("JavaScript"));
+    List<Requirement> before = List.copyOf(learners.get(learnerId).requirements());
+
+    goalRequires("Spring Boot", ADVANCED, TEMPLATE);
+
+    assertThat(learners.get(learnerId).requirements()).containsExactlyElementsOf(before);
+  }
+
+  @Test
+  void aRemovedFoundationThatAnAddedSkillBroughtBackStaysWhenTheSameGoalIsSetAgain() {
+    goalRequires("Docker", BEGINNER, TEMPLATE);
+    learners.requireSkill(learnerId, id("Java"), BEGINNER);
+    learners.waiveSkill(learnerId, id("Java"));
+    learners.requireSkill(learnerId, id("Spring Boot"), ADVANCED);
+
+    goalRequires("Docker", BEGINNER, TEMPLATE);
+
+    assertThat(requirement("Java"))
+        .isEqualTo(
+            new Requirement(id("Java"), INTERMEDIATE, PREREQUISITE, "Foundation for Spring Boot"));
+  }
+
   private void goalRequires(String skill, Proficiency level, RequirementOrigin origin) {
     derivedFromGoal = List.of(new Requirement(id(skill), level, origin, null));
     learners.setGoal(learnerId, new Goal(GoalKind.STACK, "Something new", ""));
