@@ -45,3 +45,4 @@ Thumbs.db
 .claude/worktrees/
 .claude/settings.local.json
 .claude/launch.json
+.claude/run-waypoint.cmd
