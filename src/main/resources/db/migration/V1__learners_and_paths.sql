@@ -52,8 +52,7 @@ create table path_step (
     path_id           uuid        not null references learning_path on delete cascade,
     position          integer     not null check (position >= 0),
     skill_id          integer     not null,
-    from_level        text        not null
-        check (from_level in ('NONE', 'BEGINNER', 'INTERMEDIATE', 'ADVANCED')),
+    -- A step always climbs exactly one level, so the starting level is not stored.
     to_level          text        not null
         check (to_level in ('BEGINNER', 'INTERMEDIATE', 'ADVANCED', 'EXPERT')),
     base_hours        integer     not null check (base_hours > 0),

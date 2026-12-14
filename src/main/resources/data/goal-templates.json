@@ -1,0 +1,258 @@
+[
+  {
+    "id": "backend-java",
+    "kind": "ROLE",
+    "title": "Backend Engineer (Java)",
+    "description": "Design, build and run HTTP services on the JVM with Spring Boot and a relational database.",
+    "keywords": ["backend", "java", "spring", "jvm"],
+    "skills": [
+      { "name": "Java", "level": "ADVANCED" },
+      { "name": "Spring Boot", "level": "INTERMEDIATE" },
+      { "name": "SQL", "level": "INTERMEDIATE" },
+      { "name": "PostgreSQL", "level": "INTERMEDIATE" },
+      { "name": "REST API", "level": "INTERMEDIATE" },
+      { "name": "Docker", "level": "INTERMEDIATE" },
+      { "name": "Git", "level": "INTERMEDIATE" },
+      { "name": "Microservices", "level": "BEGINNER" }
+    ]
+  },
+  {
+    "id": "backend-dotnet",
+    "kind": "ROLE",
+    "title": "Backend Engineer (.NET)",
+    "description": "Build and operate services with C# and .NET on SQL Server and Azure.",
+    "keywords": ["backend", ".net", "dotnet", "c#", "csharp"],
+    "skills": [
+      { "name": "C#", "level": "ADVANCED" },
+      { "name": ".NET Core", "level": "INTERMEDIATE" },
+      { "name": "SQL", "level": "INTERMEDIATE" },
+      { "name": "MSSQL", "level": "INTERMEDIATE" },
+      { "name": "REST API", "level": "INTERMEDIATE" },
+      { "name": "Docker", "level": "INTERMEDIATE" },
+      { "name": "Git", "level": "INTERMEDIATE" },
+      { "name": "Azure", "level": "BEGINNER" }
+    ]
+  },
+  {
+    "id": "backend-node",
+    "kind": "ROLE",
+    "title": "Backend Engineer (Node.js)",
+    "description": "Build typed, tested services on Node.js with a relational database.",
+    "keywords": ["backend", "node", "node.js", "nodejs", "nest", "express"],
+    "skills": [
+      { "name": "TypeScript", "level": "ADVANCED" },
+      { "name": "Node.js", "level": "ADVANCED" },
+      { "name": "Nest.js", "level": "INTERMEDIATE" },
+      { "name": "PostgreSQL", "level": "INTERMEDIATE" },
+      { "name": "REST API", "level": "INTERMEDIATE" },
+      { "name": "Jest", "level": "INTERMEDIATE" },
+      { "name": "Docker", "level": "INTERMEDIATE" },
+      { "name": "Git", "level": "INTERMEDIATE" }
+    ]
+  },
+  {
+    "id": "backend-python",
+    "kind": "ROLE",
+    "title": "Backend Engineer (Python)",
+    "description": "Build APIs and data-backed services in Python.",
+    "keywords": ["backend", "python", "fastapi", "django", "flask"],
+    "skills": [
+      { "name": "Python", "level": "ADVANCED" },
+      { "name": "FastAPI", "level": "INTERMEDIATE" },
+      { "name": "SQL", "level": "INTERMEDIATE" },
+      { "name": "PostgreSQL", "level": "INTERMEDIATE" },
+      { "name": "REST API", "level": "INTERMEDIATE" },
+      { "name": "Docker", "level": "INTERMEDIATE" },
+      { "name": "Git", "level": "INTERMEDIATE" }
+    ]
+  },
+  {
+    "id": "frontend-react",
+    "kind": "ROLE",
+    "title": "Frontend Engineer (React)",
+    "description": "Build accessible, tested user interfaces with React and TypeScript.",
+    "keywords": ["frontend", "front-end", "react", "ui"],
+    "skills": [
+      { "name": "TypeScript", "level": "ADVANCED" },
+      { "name": "React.js", "level": "ADVANCED" },
+      { "name": "HTML", "level": "INTERMEDIATE" },
+      { "name": "CSS", "level": "INTERMEDIATE" },
+      { "name": "Jest", "level": "INTERMEDIATE" },
+      { "name": "Git", "level": "INTERMEDIATE" },
+      { "name": "Tailwind", "level": "BEGINNER" },
+      { "name": "Vite", "level": "BEGINNER" }
+    ]
+  },
+  {
+    "id": "fullstack-typescript",
+    "kind": "ROLE",
+    "title": "Full-stack Engineer (TypeScript)",
+    "description": "Own features end to end, from a React front end to a Node.js API and its database.",
+    "keywords": ["fullstack", "full-stack", "full stack", "typescript", "next.js", "nextjs"],
+    "skills": [
+      { "name": "TypeScript", "level": "ADVANCED" },
+      { "name": "React.js", "level": "INTERMEDIATE" },
+      { "name": "Next.js", "level": "INTERMEDIATE" },
+      { "name": "Node.js", "level": "INTERMEDIATE" },
+      { "name": "PostgreSQL", "level": "INTERMEDIATE" },
+      { "name": "REST API", "level": "INTERMEDIATE" },
+      { "name": "Git", "level": "INTERMEDIATE" },
+      { "name": "Docker", "level": "BEGINNER" }
+    ]
+  },
+  {
+    "id": "devops-engineer",
+    "kind": "ROLE",
+    "title": "DevOps Engineer",
+    "description": "Automate delivery and run containerised workloads reliably in the cloud.",
+    "keywords": ["devops", "platform", "sre", "infrastructure", "kubernetes", "terraform"],
+    "skills": [
+      { "name": "Docker", "level": "ADVANCED" },
+      { "name": "Linux", "level": "INTERMEDIATE" },
+      { "name": "Kubernetes", "level": "INTERMEDIATE" },
+      { "name": "Terraform", "level": "INTERMEDIATE" },
+      { "name": "AWS", "level": "INTERMEDIATE" },
+      { "name": "GitHub Actions", "level": "INTERMEDIATE" },
+      { "name": "Bash", "level": "INTERMEDIATE" },
+      { "name": "Grafana", "level": "BEGINNER" }
+    ]
+  },
+  {
+    "id": "data-engineer",
+    "kind": "ROLE",
+    "title": "Data Engineer",
+    "description": "Build reliable pipelines that move, clean and model data for analytics.",
+    "keywords": ["data engineer", "data engineering", "pipeline", "pipelines", "etl", "analytics"],
+    "skills": [
+      { "name": "Python", "level": "ADVANCED" },
+      { "name": "SQL", "level": "ADVANCED" },
+      { "name": "Data Engineering", "level": "INTERMEDIATE" },
+      { "name": "Pandas", "level": "INTERMEDIATE" },
+      { "name": "PostgreSQL", "level": "INTERMEDIATE" },
+      { "name": "AWS", "level": "BEGINNER" },
+      { "name": "Docker", "level": "BEGINNER" }
+    ]
+  },
+  {
+    "id": "ai-engineer",
+    "kind": "ROLE",
+    "title": "AI Engineer",
+    "description": "Ship product features built on large language models, retrieval and evaluation.",
+    "keywords": ["ai", "llm", "ai engineer", "genai", "machine learning", "rag", "agent", "agents"],
+    "skills": [
+      { "name": "Python", "level": "INTERMEDIATE" },
+      { "name": "AI Engineering", "level": "INTERMEDIATE" },
+      { "name": "Prompt Engineering", "level": "INTERMEDIATE" },
+      { "name": "RAG", "level": "INTERMEDIATE" },
+      { "name": "OpenAI API", "level": "INTERMEDIATE" },
+      { "name": "REST API", "level": "INTERMEDIATE" },
+      { "name": "LangChain", "level": "BEGINNER" }
+    ]
+  },
+  {
+    "id": "qa-automation",
+    "kind": "ROLE",
+    "title": "QA Automation Engineer",
+    "description": "Design automated test suites for web applications and their APIs.",
+    "keywords": ["qa", "test automation", "automation testing", "tester", "quality", "playwright"],
+    "skills": [
+      { "name": "Automation Testing", "level": "INTERMEDIATE" },
+      { "name": "Playwright", "level": "INTERMEDIATE" },
+      { "name": "TypeScript", "level": "INTERMEDIATE" },
+      { "name": "Postman", "level": "INTERMEDIATE" },
+      { "name": "Git", "level": "INTERMEDIATE" },
+      { "name": "REST API", "level": "BEGINNER" },
+      { "name": "GitHub Actions", "level": "BEGINNER" }
+    ]
+  },
+  {
+    "id": "stack-spring",
+    "kind": "STACK",
+    "title": "Java and Spring Boot",
+    "description": "Become productive in the Java and Spring Boot stack coming from another backend stack.",
+    "keywords": ["java", "spring", "spring boot", "stack"],
+    "skills": [
+      { "name": "Java", "level": "INTERMEDIATE" },
+      { "name": "Spring Boot", "level": "INTERMEDIATE" },
+      { "name": "REST API", "level": "INTERMEDIATE" },
+      { "name": "SQL", "level": "BEGINNER" },
+      { "name": "Docker", "level": "BEGINNER" }
+    ]
+  },
+  {
+    "id": "stack-golang",
+    "kind": "STACK",
+    "title": "Go services",
+    "description": "Write and ship small, fast network services in Go.",
+    "keywords": ["golang", "go lang", "go services", "stack"],
+    "skills": [
+      { "name": "Golang", "level": "INTERMEDIATE" },
+      { "name": "REST API", "level": "INTERMEDIATE" },
+      { "name": "Docker", "level": "INTERMEDIATE" },
+      { "name": "PostgreSQL", "level": "INTERMEDIATE" },
+      { "name": "Microservices", "level": "BEGINNER" }
+    ]
+  },
+  {
+    "id": "stack-flutter",
+    "kind": "STACK",
+    "title": "Flutter mobile apps",
+    "description": "Build cross-platform mobile apps with Dart and Flutter.",
+    "keywords": ["flutter", "dart", "mobile", "cross-platform"],
+    "skills": [
+      { "name": "Dart", "level": "INTERMEDIATE" },
+      { "name": "Flutter", "level": "INTERMEDIATE" },
+      { "name": "REST API", "level": "INTERMEDIATE" },
+      { "name": "Git", "level": "INTERMEDIATE" },
+      { "name": "Firebase", "level": "BEGINNER" }
+    ]
+  },
+  {
+    "id": "stack-android-kotlin",
+    "kind": "STACK",
+    "title": "Android with Kotlin",
+    "description": "Build native Android apps in Kotlin.",
+    "keywords": ["android", "kotlin", "mobile", "native"],
+    "skills": [
+      { "name": "Kotlin", "level": "INTERMEDIATE" },
+      { "name": "Android", "level": "INTERMEDIATE" },
+      { "name": "REST API", "level": "INTERMEDIATE" },
+      { "name": "Git", "level": "INTERMEDIATE" },
+      { "name": "Firebase", "level": "BEGINNER" }
+    ]
+  },
+  {
+    "id": "project-saas",
+    "kind": "PROJECT",
+    "title": "Launch a SaaS web app",
+    "description": "Take a subscription web product from an empty repository to production.",
+    "keywords": ["saas", "web app", "launch", "startup", "product", "subscription"],
+    "skills": [
+      { "name": "TypeScript", "level": "INTERMEDIATE" },
+      { "name": "Next.js", "level": "INTERMEDIATE" },
+      { "name": "PostgreSQL", "level": "INTERMEDIATE" },
+      { "name": "REST API", "level": "INTERMEDIATE" },
+      { "name": "JWT", "level": "BEGINNER" },
+      { "name": "Docker", "level": "BEGINNER" },
+      { "name": "AWS", "level": "BEGINNER" },
+      { "name": "GitHub Actions", "level": "BEGINNER" }
+    ]
+  },
+  {
+    "id": "project-rag-assistant",
+    "kind": "PROJECT",
+    "title": "Build a RAG assistant over internal documents",
+    "description": "Answer questions over a document collection with retrieval-augmented generation, behind an API.",
+    "keywords": ["rag", "assistant", "chatbot", "documents", "retrieval", "knowledge base", "llm"],
+    "skills": [
+      { "name": "Python", "level": "INTERMEDIATE" },
+      { "name": "RAG", "level": "INTERMEDIATE" },
+      { "name": "AI Engineering", "level": "INTERMEDIATE" },
+      { "name": "Prompt Engineering", "level": "INTERMEDIATE" },
+      { "name": "OpenAI API", "level": "BEGINNER" },
+      { "name": "FastAPI", "level": "BEGINNER" },
+      { "name": "PostgreSQL", "level": "BEGINNER" },
+      { "name": "Docker", "level": "BEGINNER" }
+    ]
+  }
+]
