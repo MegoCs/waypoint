@@ -24,15 +24,24 @@ services:
       postgres:
         condition: service_healthy
     environment:
+      SPRING_PROFILES_ACTIVE: prod
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/waypoint
       SPRING_DATASOURCE_USERNAME: waypoint
       SPRING_DATASOURCE_PASSWORD: waypoint
-      # Passed through from your shell; the service runs on its rule-based fallback without it.
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # No value: passed through from your shell or .env, and left unset in the container when it is
+      # not set there. Without credentials the service answers from its rule-based fallback.
+      ANTHROPIC_API_KEY:
+      ANTHROPIC_AUTH_TOKEN:
+      WAYPOINT_AGENT_MODE: ${WAYPOINT_AGENT_MODE:-auto}
       WAYPOINT_AGENT_MODEL: ${WAYPOINT_AGENT_MODEL:-claude-opus-5-5}
+      WAYPOINT_AGENT_EFFORT: ${WAYPOINT_AGENT_EFFORT:-low}
+      WAYPOINT_AGENT_DEADLINE: ${WAYPOINT_AGENT_DEADLINE:-45s}
+      WAYPOINT_AGENT_REFUSAL_FALLBACKS: ${WAYPOINT_AGENT_REFUSAL_FALLBACKS:-true}
       WAYPOINT_AGENT_FAULT_INJECTION_ENABLED: ${WAYPOINT_AGENT_FAULT_INJECTION_ENABLED:-false}
     ports:
-      - "8080:8080"
+      - "${WAYPOINT_PORT:-8080}:8080"
+    # Longer than the 50s shutdown timeout in application-prod.yaml; Docker's default is 10s.
+    stop_grace_period: 60s
 
 volumes:
   waypoint-data:
