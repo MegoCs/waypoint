@@ -41,19 +41,14 @@ public final class Prerequisites {
       Skill skill = graph.get(requirement.skillId());
       Proficiency needed = levelFor(requirement.targetLevel());
       for (Skill ancestor : graph.ancestorsOf(skill.id())) {
-        Proficiency level = needed;
         bySkill.merge(
             ancestor.id(),
             new Requirement(
                 ancestor.id(),
-                level,
+                needed,
                 RequirementOrigin.PREREQUISITE,
                 "Foundation for " + skill.name()),
-            (existing, added) ->
-                existing.origin() == RequirementOrigin.PREREQUISITE
-                        && existing.targetLevel().isBelow(level)
-                    ? added
-                    : existing);
+            Requirement::orStrongerFoundation);
         needed = levelFor(needed);
       }
     }
