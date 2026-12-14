@@ -38,10 +38,11 @@ Maven directory. Running `./mvnw` once from Git Bash gets past it.
 
 ### Turn on the Claude features
 
-The service works without Claude credentials; goals are then interpreted by rules and steps carry
-standard guidance. To use Claude, provide credentials in one of these ways:
+The service works without Claude credentials; goals are then interpreted by rules, steps carry standard
+guidance, and the page says so. To use Claude, provide credentials in one of these ways:
 
-- Set `ANTHROPIC_API_KEY` in the shell that starts the service. This works for all three commands.
+- Set `ANTHROPIC_API_KEY` in the shell that starts the service. This works for all three commands. For
+  `docker compose` you can also put it in a `.env` file; see [.env.example](.env.example).
 - Run `ant auth login` once. This works for the two Maven commands; a container cannot see the login.
 
 Credentials are only ever read from the environment, never from the application's configuration.
@@ -51,11 +52,11 @@ Set `WAYPOINT_AGENT_MODE=off` to never call Claude at all.
 
 | Capability | In the web UI | API, under `/api/v1` |
 |---|---|---|
-| Skill profile | Profile and goal | `POST /learners`, `PUT /learners/{id}/skills/{skillId}`, `PUT /learners/{id}/goal` |
+| Skill profile | Profile and goal panels | `POST /learners`, `PUT /learners/{id}/skills/{skillId}`, `PUT /learners/{id}/goal` |
 | Gap analysis | Gap tab | `GET /learners/{id}/gap`, `PUT` and `DELETE /learners/{id}/gap/skills/{skillId}` |
 | Learning path | Path tab | `POST` and `GET /learners/{id}/path` |
 | Progress check | Path and Progress tabs | `POST /learners/{id}/path/steps/{stepId}/completion`; `progress` and `changes` in every path response |
-| Agent feature | Goal, step guidance, AI status bar | `PUT /learners/{id}/goal` with a free-text goal, `POST /learners/{id}/path/tailoring`, `GET /agent` |
+| Agent feature | Goal panel, step guidance, AI status bar | `PUT /learners/{id}/goal` with a free-text goal, `POST /learners/{id}/path/tailoring`, `GET /agent` |
 
 - **Skill graph.** A skill builds on its parent in `skills.json`. Asking for Spring Boot therefore asks
   for some Java, and already knowing Spring Boot implies some Java. Both are shown as such, and
@@ -109,9 +110,14 @@ curl -X PUT http://localhost:8080/api/v1/agent/fault-injection \
 ```
 
 Set a free-text goal while the outage is on: it succeeds, its source is `RULES`, and the notice says
-why. After three failed calls `GET /api/v1/agent` reports `DEGRADED`. Faults are raised where the real
-call would be made, so the circuit breaker and the metrics treat them like real ones. Without the
-variable the endpoint does not exist.
+why. After three failed calls in a row `GET /api/v1/agent` reports `DEGRADED`. Faults are raised where
+the real call would be made, so the circuit breaker and the metrics treat them like real ones. Without
+the variable the endpoint does not exist.
+
+The AI has to be on for this, because with the AI off there is no call to fail. If you have no
+credential, start the service with a placeholder such as `ANTHROPIC_API_KEY=placeholder`. Simulated
+faults are raised before Claude is contacted, so the outage behaves the same; with the fault off, Claude
+rejects the placeholder and the rules answer again.
 
 ### Refusal fallbacks
 
@@ -198,9 +204,27 @@ flowchart LR
 ./mvnw verify
 ```
 
-This runs all tests, checks the formatting and writes a coverage report to `target/site/jacoco`.
-Integration tests run against a real PostgreSQL through Testcontainers, so Docker has to be running.
-No test calls Claude and no credentials are needed. `./mvnw spotless:apply` fixes formatting.
+This runs all 799 tests, checks the formatting and writes a coverage report to `target/site/jacoco`. CI
+does the same on every pull request and also builds the container image. Integration tests run against a
+real PostgreSQL through Testcontainers, so Docker has to be running. `./mvnw spotless:apply` fixes
+formatting.
+
+| Tests in | Count | What they cover |
+|---|---|---|
+| `path` | 316 | Planning order, replanning, progress, the path's SQL |
+| `agent` | 127 | Every kind of LLM failure, validation of answers, circuit breaker, deadline |
+| `goal` | 105 | Rule-based interpretation, templates, foundations |
+| `service` | 97 | Use cases against PostgreSQL: fallbacks, concurrent changes, no LLM call inside a transaction |
+| `web` | 57 | The HTTP API: the whole journey, validation, error responses |
+| `gap`, `learner`, `skill` | 96 | Gap analysis, estimates, the learner profile and its SQL, the skill graph |
+| Application start | 1 | The context starts and the migrations apply |
+
+No test calls Claude and none needs a credential. Most replace the LLM client with a fake; the tests of
+the real client run the Anthropic SDK against a local stub server.
+
+**Not verified:** this repository has not been run against the live Claude API. That the failure handling
+works is tested. How good Claude's interpretations and step guidance are, how long they take, and whether
+refusal fallbacks behave as documented is not.
 
 ## Finding your way around
 
