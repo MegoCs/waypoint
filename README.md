@@ -130,7 +130,7 @@ declines a request. Only some models support this. Switch it off with
 
 ## Configuration
 
-Set these as environment variables. `compose.yaml` passes the agent variables on to the container.
+Set these as environment variables. `compose.yaml` passes the `WAYPOINT_` variables on to the container.
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -141,6 +141,7 @@ Set these as environment variables. `compose.yaml` passes the agent variables on
 | `WAYPOINT_AGENT_DEADLINE` | `45s` | The longest a request waits for Claude, retries included |
 | `WAYPOINT_AGENT_REFUSAL_FALLBACKS` | `true` | Let another Claude model answer when the configured one declines |
 | `WAYPOINT_AGENT_FAULT_INJECTION_ENABLED` | `false` | Expose the endpoint that simulates LLM failures |
+| `WAYPOINT_REGISTRATION_LIMIT_PER_MINUTE` | `60` | How many learners may register per minute, all callers together |
 | `SPRING_DATASOURCE_URL` | `jdbc:postgresql://localhost:5432/waypoint` | Database; compose sets it for the container |
 | `SPRING_DATASOURCE_USERNAME` | `waypoint` | Database user |
 | `SPRING_DATASOURCE_PASSWORD` | `waypoint` | Database password, for local development only |
@@ -152,7 +153,8 @@ service uses, logs JSON, hides error details, and has no database defaults: with
 datasource variables the service refuses to start.
 
 Health is at `/actuator/health` (with `/liveness` and `/readiness` below it) and metrics are at
-`/actuator/prometheus`; `waypoint_agent_calls_total` counts LLM calls by operation and outcome.
+`/actuator/prometheus`; `waypoint_agent_calls_total` counts LLM calls by operation and outcome,
+and `waypoint_registration_rejections_total` counts registrations over the limit.
 
 ## Architecture
 

@@ -69,7 +69,7 @@ class ServiceEndpointsTest {
   @ParameterizedTest
   @CsvSource({
     "get,    /api/v1/skills,                             200",
-    "post,   /api/v1/learners,                           201 400 404",
+    "post,   /api/v1/learners,                           201 400 404 429",
     "get,    /api/v1/learners/{learnerId},               200 400 401 403 404",
     "delete, /api/v1/learners/{learnerId},               204 400 401 403 404 409",
     "put,    /api/v1/learners/{learnerId}/goal,          200 400 401 403 404 409",
@@ -141,6 +141,7 @@ class ServiceEndpointsTest {
             "$.paths['/api/v1/learners/{learnerId}/path'].post.security",
             it -> assertThat(it).isEqualTo(List.of(Map.of("accessKey", List.of()))))
         .hasPath("$.components.responses.Unauthorized.headers['WWW-Authenticate']")
+        .hasPath("$.components.responses.TooManyRequests.headers['Retry-After']")
         .doesNotHavePath("$.paths['/api/v1/learners'].post.security")
         .doesNotHavePath("$.paths['/api/v1/skills'].get.security");
   }

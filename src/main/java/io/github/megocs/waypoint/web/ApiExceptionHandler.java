@@ -2,6 +2,7 @@ package io.github.megocs.waypoint.web;
 
 import io.github.megocs.waypoint.learner.GoalRequiredException;
 import io.github.megocs.waypoint.learner.LearnerNotFoundException;
+import io.github.megocs.waypoint.learner.RegistrationLimitException;
 import io.github.megocs.waypoint.learner.StaleLearnerException;
 import io.github.megocs.waypoint.learner.WrongAccessKeyException;
 import io.github.megocs.waypoint.path.PathNotFoundException;
@@ -63,6 +64,13 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   @ExceptionHandler(WrongAccessKeyException.class)
   ProblemDetail accessKeyWrong(WrongAccessKeyException e) {
     return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.getMessage());
+  }
+
+  @ExceptionHandler(RegistrationLimitException.class)
+  ResponseEntity<ProblemDetail> tooManyRegistrations(RegistrationLimitException e) {
+    return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+        .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.retryAfter().toSeconds()))
+        .body(ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, e.getMessage()));
   }
 
   @ExceptionHandler(GoalRequiredException.class)
