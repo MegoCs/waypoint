@@ -4,6 +4,7 @@ import io.github.megocs.waypoint.skill.LearnableLevel;
 import io.github.megocs.waypoint.skill.Proficiency;
 import io.github.megocs.waypoint.skill.SkillGraph;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -69,7 +70,13 @@ class LearnerController {
       @NotNull @LearnableLevel Proficiency level,
       @Nullable @Range(min = 0, max = 60) BigDecimal yearsOfExperience) {}
 
-  record RegisteredLearnerView(AccessKey accessKey, LearnerView learner) {}
+  record RegisteredLearnerView(
+      @Schema(
+              type = "string",
+              description =
+                  "Opens this learner; every other request for them has to send it. Shown only here.")
+          AccessKey accessKey,
+      LearnerView learner) {}
 
   @PostMapping
   @Operation(summary = "Register a learner, optionally with their skills")
