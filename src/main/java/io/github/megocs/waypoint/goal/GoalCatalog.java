@@ -9,6 +9,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Component;
@@ -22,8 +23,31 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class GoalCatalog {
 
-  /** A template must match at least this many keywords to be chosen for a free-text goal. */
+  /**
+   * How many keywords of a template a free-text goal must contain for the template to be chosen.
+   * One is enough when the goal is of the template's kind and the keyword is not one of the {@link
+   * #EVERYDAY_WORDS}, so that a plain "DevOps Engineer" finds its template.
+   */
   private static final int MIN_KEYWORD_HITS = 2;
+
+  /** Keywords that are as common outside software, so one alone says little: "estate agent". */
+  private static final Set<String> EVERYDAY_WORDS =
+      Set.of(
+          "agent",
+          "agents",
+          "assistant",
+          "documents",
+          "launch",
+          "mobile",
+          "native",
+          "pipeline",
+          "pipelines",
+          "product",
+          "quality",
+          "stack",
+          "startup",
+          "subscription",
+          "ui");
 
   private final List<GoalTemplate> templates;
 
@@ -53,26 +77,38 @@ public class GoalCatalog {
    */
   public Optional<GoalTemplate> bestMatch(Goal goal) {
     String text = goal.text().toLowerCase(Locale.ROOT);
-    record Scored(GoalTemplate template, long hits) {}
-    List<Scored> ranked =
+    List<Match> ranked =
         templates.stream()
-            .map(template -> new Scored(template, keywordHits(template, goal.kind(), text)))
-            .filter(scored -> scored.hits() >= MIN_KEYWORD_HITS)
-            .sorted(Comparator.comparingLong(Scored::hits).reversed())
+            .map(template -> Match.of(template, goal.kind(), text))
+            .filter(Match::isConvincing)
+            .sorted(Comparator.comparingInt(Match::score).reversed())
             .toList();
-    if (ranked.isEmpty() || (ranked.size() > 1 && ranked.get(0).hits() == ranked.get(1).hits())) {
+    if (ranked.isEmpty() || (ranked.size() > 1 && ranked.get(0).score() == ranked.get(1).score())) {
       return Optional.empty();
     }
     return Optional.of(ranked.getFirst().template());
   }
 
-  private static long keywordHits(GoalTemplate template, GoalKind kind, String lowerCaseText) {
-    long hits =
-        template.keywords().stream()
-            .filter(keyword -> SkillMentions.containsPhrase(lowerCaseText, keyword))
-            .count();
-    // The kind alone never selects a template, but it breaks ties between similar ones.
-    return hits > 0 && template.kind() == kind ? hits + 1 : hits;
+  /** The keywords of a template that a goal contains, and whether the goal is of its kind. */
+  private record Match(GoalTemplate template, List<String> keywords, boolean sameKind) {
+
+    static Match of(GoalTemplate template, GoalKind kind, String lowerCaseText) {
+      List<String> found =
+          template.keywords().stream()
+              .filter(keyword -> SkillMentions.containsPhrase(lowerCaseText, keyword))
+              .toList();
+      return new Match(template, found, template.kind() == kind);
+    }
+
+    boolean isConvincing() {
+      return keywords.size() >= MIN_KEYWORD_HITS
+          || (sameKind && keywords.stream().anyMatch(keyword -> !EVERYDAY_WORDS.contains(keyword)));
+    }
+
+    /** The kind breaks ties between templates that share keywords. */
+    int score() {
+      return sameKind ? keywords.size() + 1 : keywords.size();
+    }
   }
 
   private record TemplateEntry(
