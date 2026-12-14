@@ -176,7 +176,7 @@ export function accessCopier({ id, accessKey }) {
   const outcome = h('p', { class: 'hint', role: 'status' });
   const manual = h('textarea', {
     readonly: true,
-    rows: 3,
+    rows: 5,
     hidden: true,
     'aria-label': 'Profile id and access key',
     value: text,
