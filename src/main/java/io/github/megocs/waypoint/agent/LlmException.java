@@ -41,6 +41,14 @@ public class LlmException extends RuntimeException {
     public boolean isOutage() {
       return outage;
     }
+
+    /**
+     * Whether asking again later could succeed on its own. Outages pass, except rejected
+     * credentials: those stay rejected until someone replaces them.
+     */
+    public boolean isRetryable() {
+      return outage && this != UNAUTHORIZED;
+    }
   }
 
   private final Kind kind;

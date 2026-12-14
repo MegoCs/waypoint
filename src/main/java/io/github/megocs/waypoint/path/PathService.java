@@ -62,7 +62,7 @@ public class PathService {
    */
   public PathReport generate(UUID learnerId) {
     transaction.executeWithoutResult(status -> {
-      Learner learner = loadLearner(learnerId);
+      Learner learner = lockLearner(learnerId);
       if (learner.goal().isEmpty()) {
         throw new GoalRequiredException();
       }
@@ -90,7 +90,7 @@ public class PathService {
    */
   public PathReport completeStep(UUID learnerId, UUID stepId) {
     return transaction.execute(status -> {
-      Learner learner = loadLearner(learnerId);
+      Learner learner = lockLearner(learnerId);
       LearningPath path =
           paths
               .findByLearnerIdForUpdate(learnerId)
@@ -169,6 +169,13 @@ public class PathService {
 
   private Learner loadLearner(UUID learnerId) {
     return learners.findById(learnerId).orElseThrow(() -> new LearnerNotFoundException(learnerId));
+  }
+
+  /** Makes requests that change the same learner's path take turns, even before it exists. */
+  private Learner lockLearner(UUID learnerId) {
+    return learners
+        .findByIdForUpdate(learnerId)
+        .orElseThrow(() -> new LearnerNotFoundException(learnerId));
   }
 
   private LearningPath loadPath(UUID learnerId) {

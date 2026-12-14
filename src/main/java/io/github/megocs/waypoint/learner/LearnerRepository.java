@@ -11,6 +11,13 @@ public interface LearnerRepository {
 
   Optional<Learner> findById(UUID id);
 
+  /**
+   * Loads the learner and locks them until the transaction ends. Whoever changes a learner's path
+   * takes this lock before the path's own, the order in which a profile change reaches the path;
+   * the other order could deadlock with one.
+   */
+  Optional<Learner> findByIdForUpdate(UUID id);
+
   /** Learners ordered by name, without their skills, for pick lists. */
   List<Summary> findAllSummaries();
 

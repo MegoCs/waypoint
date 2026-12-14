@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
@@ -72,11 +73,20 @@ public class AgentGateway {
 
     Timer.Sample timing = Timer.start(meters);
     long startedNanos = System.nanoTime();
-    Future<T> call =
-        executor.submit(() -> {
-          faults.beforeCall();
-          return llm.complete(prompt, responseType);
-        });
+    Future<T> call;
+    try {
+      call =
+          executor.submit(() -> {
+            faults.beforeCall();
+            return llm.complete(prompt, responseType);
+          });
+    } catch (RejectedExecutionException e) {
+      return failed(
+          timing,
+          operation,
+          startedNanos,
+          new LlmException(LlmException.Kind.SERVER_ERROR, "The service is shutting down", e));
+    }
     try {
       T answer = call.get(deadline.toMillis(), TimeUnit.MILLISECONDS);
       circuitBreaker.onSuccess(System.nanoTime() - startedNanos, TimeUnit.NANOSECONDS);
@@ -124,7 +134,7 @@ public class AgentGateway {
     finish(timing, operation, kind.name().toLowerCase());
     lastFailure.set(new AgentStatus.Failure(operation, kind.description(), Instant.now(clock)));
     log.warn("Agent call '{}' failed ({}): {}", operation, kind, failure.getMessage());
-    return new AgentResult.Unavailable<>(kind.description(), kind.isOutage());
+    return new AgentResult.Unavailable<>(kind.description(), kind.isRetryable());
   }
 
   private void finish(Timer.Sample timing, String operation, String outcome) {
