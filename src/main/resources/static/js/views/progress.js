@@ -151,7 +151,8 @@ function byRevision(changes) {
       entry = { kind, reason, occurredAt, steps: [] };
       group.entries.push(entry);
     }
-    if (skillName) entry.steps.push(`${skillName} (${levelLabel(toLevel)})`);
+    // The history runs backwards; within one change the steps read better in path order.
+    if (skillName) entry.steps.unshift(`${skillName} (${levelLabel(toLevel)})`);
   }
   return revisions;
 }
