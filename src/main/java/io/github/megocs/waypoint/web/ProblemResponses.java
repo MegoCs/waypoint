@@ -1,0 +1,85 @@
+package io.github.megocs.waypoint.web;
+
+import io.swagger.v3.core.converter.ModelConverters;
+import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.Operation;
+import io.swagger.v3.oas.models.PathItem.HttpMethod;
+import io.swagger.v3.oas.models.media.Content;
+import io.swagger.v3.oas.models.media.MediaType;
+import io.swagger.v3.oas.models.media.Schema;
+import io.swagger.v3.oas.models.responses.ApiResponse;
+import org.springdoc.core.customizers.OpenApiCustomizer;
+import org.springframework.stereotype.Component;
+
+/**
+ * Documents the errors of every endpoint. {@link ApiExceptionHandler} treats them all alike, so
+ * which errors an endpoint can answer with follows from its shape; repeating that in annotations on
+ * each controller method would only give it a chance to be wrong.
+ */
+@Component
+class ProblemResponses implements OpenApiCustomizer {
+
+  private static final String LEARNER = "/api/v1/learners/{learnerId}";
+
+  private enum Reusable {
+    BAD_REQUEST("400", "BadRequest", "The request is malformed or a value in it was rejected"),
+    NOT_FOUND("404", "NotFound", "Something the request refers to does not exist"),
+    CONFLICT("409", "Conflict", "The learner has no goal yet, or was changed by another request");
+
+    private final String status;
+    private final String name;
+    private final String description;
+
+    Reusable(String status, String name, String description) {
+      this.status = status;
+      this.name = name;
+      this.description = description;
+    }
+
+    private ApiResponse definition() {
+      var problem = new Schema<>().$ref("#/components/schemas/Problem");
+      return new ApiResponse()
+          .description(description)
+          .content(
+              new Content()
+                  .addMediaType("application/problem+json", new MediaType().schema(problem)));
+    }
+
+    private void addTo(Operation operation) {
+      operation
+          .getResponses()
+          .addApiResponse(status, new ApiResponse().$ref("#/components/responses/" + name));
+    }
+  }
+
+  @Override
+  public void customise(OpenAPI api) {
+    ModelConverters.getInstance(true)
+        .readAll(Problem.class)
+        .forEach(api.getComponents()::addSchemas);
+    for (Reusable response : Reusable.values()) {
+      api.getComponents().addResponses(response.name, response.definition());
+    }
+    api.getPaths()
+        .forEach((path, item) ->
+            item.readOperationsMap()
+                .forEach((method, operation) -> addProblems(path, method, operation)));
+  }
+
+  private static void addProblems(String path, HttpMethod method, Operation operation) {
+    boolean hasBody = operation.getRequestBody() != null;
+    boolean refersById = path.contains("{");
+    if (hasBody || refersById) {
+      Reusable.BAD_REQUEST.addTo(operation);
+    }
+    // Registering a learner names skills by id in its body.
+    if (refersById || (method == HttpMethod.POST && path.equals("/api/v1/learners"))) {
+      Reusable.NOT_FOUND.addTo(operation);
+    }
+    // Changes can lose a race; reading conflicts only where there is nothing to read without a
+    // goal.
+    if (path.startsWith(LEARNER) && (method != HttpMethod.GET || path.equals(LEARNER + "/gap"))) {
+      Reusable.CONFLICT.addTo(operation);
+    }
+  }
+}
