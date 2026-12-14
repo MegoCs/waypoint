@@ -369,19 +369,27 @@ const rejectedAccess = ({ status }) =>
 /** Says in one line what a change did to an existing path; null when there was no path before. */
 function describeReplan(before, after) {
   if (!before || !after) return null;
-  const idsBefore = new Set(before.steps.map(({ id }) => id));
+  const stepsBefore = new Map(before.steps.map((step) => [step.id, step]));
   const idsAfter = new Set(after.steps.map(({ id }) => id));
-  const added = [...idsAfter].filter((id) => !idsBefore.has(id)).length;
-  const removed = [...idsBefore].filter((id) => !idsAfter.has(id)).length;
-  if (added === 0 && removed === 0) {
+  const added = [...idsAfter].filter((id) => !stepsBefore.has(id)).length;
+  const removed = [...stepsBefore.keys()].filter((id) => !idsAfter.has(id)).length;
+  // Advice written for another goal or a higher level is withdrawn by the service.
+  const untailored = after.steps.filter((step) => {
+    const earlier = stepsBefore.get(step.id);
+    return earlier && isTailored(earlier) && !isTailored(step);
+  }).length;
+  if (added === 0 && removed === 0 && untailored === 0) {
     return { text: 'Your path still fits: no steps had to change.', linkToChanges: false };
   }
-  const parts = [
+  const changes = [
     added > 0 && `${plural(added, 'step')} added`,
     removed > 0 && `${plural(removed, 'step')} removed`,
   ].filter(Boolean);
-  return {
-    text: `Path replanned to revision ${after.revision}: ${parts.join(', ')}.`,
-    linkToChanges: true,
-  };
+  const sentences = [
+    changes.length > 0 && `Path replanned to revision ${after.revision}: ${changes.join(', ')}.`,
+    untailored > 0 &&
+      `The AI’s earlier advice no longer applies to ${plural(untailored, 'step')}; you can have ` +
+        'the path tailored again.',
+  ].filter(Boolean);
+  return { text: sentences.join(' '), linkToChanges: true };
 }
