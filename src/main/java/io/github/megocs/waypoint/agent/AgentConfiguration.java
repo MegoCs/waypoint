@@ -1,17 +1,13 @@
 package io.github.megocs.waypoint.agent;
 
+import com.anthropic.backends.AnthropicBackend;
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
-import com.anthropic.core.RequestOptions;
-import com.anthropic.core.http.Headers;
-import com.anthropic.core.http.HttpClient;
-import com.anthropic.core.http.HttpRequest;
-import com.anthropic.core.http.HttpResponse;
-import com.anthropic.core.http.Interceptor;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
@@ -34,39 +30,39 @@ class AgentConfiguration {
       log.info("Agent features are switched off (waypoint.agent.mode=off); using rules only");
       return new UnconfiguredLlmClient("The AI features are switched off");
     }
+    return claudeClient(properties, AnthropicBackend::fromEnv);
+  }
+
+  /**
+   * Looks for credentials right away, so that the agent status is correct before the first call.
+   *
+   * @param environment where credentials may come from
+   */
+  static LlmClient claudeClient(
+      AgentProperties properties, Supplier<AnthropicBackend> environment) {
     try {
+      if (!CredentialCheck.findsCredentials(environment.get())) {
+        return withoutCredentials("neither an API key nor a login");
+      }
       AnthropicClient client =
           AnthropicOkHttpClient.builder()
               .fromEnv()
               .timeout(properties.requestTimeout())
               .maxRetries(properties.maxRetries())
-              .addInterceptor(Interceptor.syncOnly(AgentConfiguration::requireCredentials))
               .build();
       log.info("Agent features use Claude model {}", properties.model());
       return new AnthropicLlmClient(client, properties);
     } catch (RuntimeException e) {
-      log.warn(
-          "No Claude credentials found ({}); agent features fall back to rules. "
-              + "Run `ant auth login` or set ANTHROPIC_API_KEY to enable them.",
-          e.getMessage());
-      return new UnconfiguredLlmClient("No AI credentials are configured");
+      return withoutCredentials(String.valueOf(e.getMessage()));
     }
   }
 
-  /**
-   * Stops a request that carries no credentials. The SDK neither fails to build nor refuses to send
-   * without them, so their absence would come back as "credentials rejected" and look like an
-   * outage. Interceptors run after the SDK has added what it found, whatever the source.
-   */
-  static HttpResponse requireCredentials(
-      HttpClient next, HttpRequest request, RequestOptions options) {
-    Headers headers = request.headers();
-    if (headers.values("X-Api-Key").isEmpty() && headers.values("Authorization").isEmpty()) {
-      throw new LlmException(
-          LlmException.Kind.NOT_CONFIGURED,
-          "No Claude credentials found; run `ant auth login` or set ANTHROPIC_API_KEY");
-    }
-    return next.execute(request, options);
+  private static LlmClient withoutCredentials(String reason) {
+    log.warn(
+        "No usable Claude credentials found ({}); agent features fall back to rules. "
+            + "Run `ant auth login` or set ANTHROPIC_API_KEY to enable them.",
+        reason);
+    return new UnconfiguredLlmClient("No AI credentials are configured");
   }
 
   /** Opens after a run of failed calls so that an outage costs one timeout, not one per request. */

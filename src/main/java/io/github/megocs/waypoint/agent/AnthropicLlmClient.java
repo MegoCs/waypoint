@@ -5,7 +5,6 @@ import com.anthropic.errors.AnthropicInvalidDataException;
 import com.anthropic.errors.AnthropicIoException;
 import com.anthropic.errors.AnthropicServiceException;
 import com.anthropic.errors.BadRequestException;
-import com.anthropic.errors.NoCredentialsException;
 import com.anthropic.errors.OverloadedException;
 import com.anthropic.errors.PermissionDeniedException;
 import com.anthropic.errors.RateLimitException;
@@ -35,7 +34,6 @@ final class AnthropicLlmClient implements LlmClient {
 
   private final AnthropicClient client;
   private final AgentProperties properties;
-  private volatile boolean credentialsMissing;
 
   AnthropicLlmClient(AnthropicClient client, AgentProperties properties) {
     this.client = client;
@@ -60,10 +58,7 @@ final class AnthropicLlmClient implements LlmClient {
     try {
       message = client.beta().messages().create(request.build());
     } catch (RuntimeException e) {
-      LlmException failure = translate(e);
-      // Credentials are resolved on first use, so this is where their absence shows.
-      credentialsMissing = failure.kind() == LlmException.Kind.NOT_CONFIGURED;
-      throw failure;
+      throw translate(e);
     }
 
     BetaStopReason stopReason = message.stopReason().orElse(BetaStopReason.END_TURN);
@@ -109,10 +104,6 @@ final class AnthropicLlmClient implements LlmClient {
   /** Most specific first; an unknown failure is treated as a server error. */
   private static LlmException translate(RuntimeException e) {
     return switch (e) {
-      case LlmException alreadyTranslated -> alreadyTranslated;
-      case NoCredentialsException noCredentials ->
-          new LlmException(
-              LlmException.Kind.NOT_CONFIGURED, "No Claude credentials are available", e);
       case UnauthorizedException unauthorized ->
           new LlmException(LlmException.Kind.UNAUTHORIZED, describe(unauthorized), e);
       case PermissionDeniedException denied ->
@@ -158,7 +149,7 @@ final class AnthropicLlmClient implements LlmClient {
 
   @Override
   public boolean isConfigured() {
-    return !credentialsMissing;
+    return true;
   }
 
   @Override
