@@ -15,7 +15,7 @@ and the "Looking back" lines were written at the end.
 |---|---|
 | Stack you built in | Java 25, Spring Boot 4.2 (home stack: C# / .NET, distance: close) |
 | Interface (API, CLI, UI, other) | REST API (OpenAPI at `/docs`) and a web UI served by the same service |
-| Coding agent(s) and model(s) | Claude Code (desktop app): Claude Fable 5.2 as lead, five Claude Opus 5.5 sub-sessions for parallel work (D8) |
+| Coding agent(s) and model(s) | Claude Code (desktop app): Claude Fable 5.2 as lead, eight Claude Opus 5.5 sub-sessions for parallel work (D8) |
 | LLM used in the agent feature | Claude Opus 5.5 (`claude-opus-5-5`) through the official Anthropic Java SDK; the model is configurable |
 | Extensions built, if any | See "Extensions" at the end of this file |
 
@@ -104,7 +104,7 @@ and the "Looking back" lines were written at the end.
 - **Why:** the learner sees why the path changed, progress is never lost, and the same input
   gives the same plan. Trade-off: old revisions can only be seen as changes.
 - **Agent's role:** agent's design, including that finishing a step raises the profile level.
-- **Commits:** `a4b40b6`, `b9ed4cb`, `36d772c`, `bad740f`, `5bf8ca1`, `84b7c58`, `c0381b9`
+- **Commits:** `a4b40b6`, `b9ed4cb`, `36d772c`, `bad740f`, `5bf8ca1`, `c0381b9`, `98e5802`, `f164da8`
 - **Looking back:** same choice. "Deterministic" was not quite true at first: removals were
   recorded in hash order (`b9ed4cb`). I would group the history by revision in the API.
 
@@ -166,7 +166,7 @@ and the "Looking back" lines were written at the end.
 - **Commits:** `df1dad0`, `d82499e`, and the eleven merge commits from `a361da6` to `d89269a`
 - **Looking back:** worth it: 877 tests and about twenty production fixes arrived in parallel.
   Not free: controllers were written twice (merge `2bb35af` keeps one), two sessions fixed one
-  race differently, and a flaky test only failed on the merged tree. Next time: one owner per class.
+  race differently, and a flaky test only failed on the merged tree. Round two named file owners: no conflicts.
 
 ### D9. A secret access key per learner instead of accounts
 
@@ -179,8 +179,9 @@ and the "Looking back" lines were written at the end.
 - **Why:** closes the hole without storing passwords or adding a sign-in the brief does not ask
   for. Trade-off: a lost key is a lost profile; no sharing, no recovery.
 - **Agent's role:** the developer asked that no known gap be left; the agent chose the design.
-- **Commits:** `git log --grep="Decision: D9"` until filled in after the merge
-- **Looking back:** written after the merge.
+- **Commits:** `89d5d9e`, `0f0437a`, `56f4710`, `9c0f39c`, `0b7b5e2`, `c6aa3f1`, 19 in all
+- **Looking back:** right size for this service. Its tests found the web server logging a malformed
+  `Authorization` header, key included (`705892d`). Registration is only limited globally.
 
 ## Extensions
 
@@ -192,7 +193,7 @@ and the "Looking back" lines were written at the end.
 ## Anything else
 
 - **Live Claude:** checked by hand at the end (a goal in 5 to 7 s, eight tailored steps in about
-  20 s); refusal fallbacks and the demo timings are not verified. CI passes on GitHub.
-- **Known limitations:** no authentication, so any caller can change any learner; one LLM vendor;
-  synchronous LLM calls; estimates are heuristics; setting a goal again drops manual gap edits.
-- **Next:** authentication and ownership, an evaluation set for the two prompts, streaming.
+  20 s, in the background); refusal fallbacks and the demo timings are not verified.
+- **Known limitations:** a lost access key cannot be recovered; registration is limited globally,
+  not per client; one LLM vendor; setting a goal waits for the LLM; estimates are heuristics.
+- **Next:** key rotation and recovery, an evaluation set for the two prompts, streaming.

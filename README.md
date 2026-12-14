@@ -209,19 +209,19 @@ flowchart LR
 ./mvnw verify
 ```
 
-This runs all 881 tests, checks the formatting and writes a coverage report to `target/site/jacoco`. CI
+This runs all 946 tests, checks the formatting and writes a coverage report to `target/site/jacoco`. CI
 does the same on every pull request and also builds the container image. Integration tests run against a
 real PostgreSQL through Testcontainers, so Docker has to be running. `./mvnw spotless:apply` fixes
 formatting.
 
 | Tests in | Count | What they cover |
 |---|---|---|
-| `path` | 318 | Planning order, replanning, progress, the path's SQL |
+| `path` | 320 | Planning order, replanning, progress, the path's SQL |
 | `agent` | 139 | Every kind of LLM failure, validation of answers, circuit breaker, deadline |
 | `goal` | 145 | Rule-based interpretation, templates, foundations |
-| `service` | 99 | Use cases against PostgreSQL: fallbacks, concurrent changes, no LLM call inside a transaction |
-| `web` | 76 | The HTTP API: the whole journey, validation, error responses |
-| `gap`, `learner`, `skill` | 103 | Gap analysis, estimates, the learner profile and its SQL, the skill graph |
+| `service` | 109 | Use cases against PostgreSQL: fallbacks, concurrent changes, kept gap edits, no LLM call inside a transaction |
+| `web` | 102 | The HTTP API: the whole journey, access keys on every learner route, validation, error responses |
+| `gap`, `learner`, `skill` | 130 | Gap analysis, estimates, the learner profile and its SQL, access keys, the skill graph |
 | Application start | 1 | The context starts and the migrations apply |
 
 No test calls Claude and none needs a credential. Most replace the LLM client with a fake; the tests of
