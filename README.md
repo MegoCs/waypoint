@@ -233,6 +233,7 @@ refusal fallbacks behave as documented is not.
 | `src/main/resources/db/migration` | The database schema |
 | `src/main/resources/static` | The web UI |
 | [.worklog/README.md](.worklog/README.md) | The decisions behind the design, and who made them |
+| [.worklog/sessions/](.worklog/sessions/) | Transcripts of the coding-agent sessions, with personal details removed |
 | [CLAUDE.md](CLAUDE.md) | Conventions the coding agents worked by |
 | [docs/challenge](docs/challenge/README.md) | The hackathon brief |
 
