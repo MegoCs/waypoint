@@ -11,6 +11,7 @@ import io.github.megocs.waypoint.goal.RuleBasedGoalInterpreter;
 import io.github.megocs.waypoint.skill.Proficiency;
 import io.github.megocs.waypoint.skill.Skill;
 import io.github.megocs.waypoint.skill.SkillGraph;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -88,13 +89,15 @@ class AgentGoalInterpreter implements GoalInterpreter {
       GoalDraft draft, Goal goal, Map<Integer, Proficiency> knownSkills) {
     List<SkillTarget> proposed = draft.skills() == null ? List.of() : draft.skills();
     Map<Integer, Requirement> accepted = new LinkedHashMap<>();
-    int discarded = 0;
+    int invalid = 0;
+    int overLimit = 0;
     for (SkillTarget target : proposed) {
-      if (target == null
-          || target.level() == null
-          || !graph.contains(target.skillId())
-          || accepted.size() >= MAX_SKILLS) {
-        discarded++;
+      if (target == null || target.level() == null || !graph.contains(target.skillId())) {
+        invalid++;
+        continue;
+      }
+      if (accepted.size() >= MAX_SKILLS && !accepted.containsKey(target.skillId())) {
+        overLimit++;
         continue;
       }
       accepted.merge(
@@ -119,14 +122,25 @@ class AgentGoalInterpreter implements GoalInterpreter {
         proposedSummary.isEmpty()
             ? "This goal takes %d skills.".formatted(accepted.size())
             : proposedSummary;
-    @Nullable String notice =
-        discarded == 0
-            ? null
-            : "%d of the AI's suggestions were discarded because they were not valid skills of the skill graph."
-                .formatted(discarded);
     return new GoalInterpretation(
         List.copyOf(accepted.values()),
-        new GoalAnalysis(GoalAnalysis.Source.AGENT, summary, notice));
+        new GoalAnalysis(GoalAnalysis.Source.AGENT, summary, noticeOf(invalid, overLimit)));
+  }
+
+  /** Tells the learner what was left out and why; {@code null} when everything was used. */
+  private static @Nullable String noticeOf(int invalid, int overLimit) {
+    List<String> notices = new ArrayList<>(2);
+    if (invalid > 0) {
+      notices.add(
+          "%d of the AI's suggestions were discarded because they were not valid skills of the skill graph."
+              .formatted(invalid));
+    }
+    if (overLimit > 0) {
+      notices.add(
+          "%d of the AI's suggestions were left out because a goal takes no more than %d skills."
+              .formatted(overLimit, MAX_SKILLS));
+    }
+    return notices.isEmpty() ? null : String.join(" ", notices);
   }
 
   private static String systemPrompt(SkillGraph graph) {
