@@ -2,10 +2,18 @@
 // changed along with it, and stores the result; views never call the API themselves.
 
 import { api, ApiError } from './api.js';
-import { isTailored, nextToTailor } from './coaching.js';
+import {
+  clearRequest,
+  isTailored,
+  mayStillRun,
+  nextToTailor,
+  noteRequest,
+  requestUnderWay,
+} from './coaching.js';
 import { rememberFocus } from './dom.js';
 import { calendarDate, levelLabel, plural } from './format.js';
 import {
+  accessKeyOf,
   forgetProfile,
   isKeyExplained,
   markKeyExplained,
@@ -18,6 +26,7 @@ import {
 } from './profiles.js';
 
 const AGENT_POLL_MILLIS = 10_000;
+const COACH_POLL_MILLIS = 3_000;
 
 /** What the service answers when it will not open a profile: no key, the wrong key, no such learner. */
 const REFUSALS = [401, 403, 404];
@@ -109,6 +118,7 @@ export function createActions(store) {
       creating: false,
       tab: path ? 'path' : 'gap',
     });
+    followCoach(id);
   }
 
   function showRefusal(id, status) {
@@ -171,16 +181,21 @@ export function createActions(store) {
     const before = store.state.path;
     const stepIds = nextToTailor(before).map((step) => step.id);
     if (stepIds.length === 0 || store.state.coaching[id]?.startedAt) return;
-    setCoaching(id, { startedAt: Date.now(), stepIds });
+    const request = { startedAt: Date.now(), stepIds };
+    noteRequest(id, request);
+    setCoaching(id, request);
     let notice = null;
     let path = null;
     try {
       const answer = await api.tailorPath(id);
+      clearRequest(id);
       const tailored = answer.steps.some((step) => stepIds.includes(step.id) && isTailored(step));
       notice = answer.notice && { text: answer.notice, fallback: !tailored };
       path = await settledPath(id, before, answer);
     } catch (error) {
       if (!(error instanceof ApiError)) console.error(error);
+      // Without any answer, which is also how a reload ends a request, it may still be running.
+      if (error.status > 0) clearRequest(id);
       const isOpen = store.state.learner?.id === id;
       if (!(isRefusal(error) && isOpen && (await showIfRefused(id)))) {
         notice = {
@@ -189,11 +204,40 @@ export function createActions(store) {
         };
       }
     }
+    showCoached(id, path, notice);
+  }
+
+  function showCoached(id, path, notice) {
     store.update({
       coaching: { ...store.state.coaching, [id]: notice ? { notice } : undefined },
       ...(path && { path }),
     });
     refreshAgent();
+  }
+
+  /**
+   * Waits for a tailoring that another page of this browser asked for, such as this one before a
+   * reload. Its answer went to that page, so the path is read until the steps are tailored or the
+   * time the service gives the coach is over.
+   */
+  async function followCoach(id) {
+    const before = store.state.path;
+    const request = requestUnderWay(id);
+    if (!request || !before || store.state.coaching[id]) return;
+    const isAnswered = ({ steps }) =>
+      steps.some((step) => request.stepIds.includes(step.id) && isTailored(step));
+    if (isAnswered(before)) return;
+    setCoaching(id, { ...request, isFollowed: true });
+    let answer = null;
+    while (!answer && mayStillRun(request) && accessKeyOf(id)) {
+      await new Promise((resolve) => setTimeout(resolve, COACH_POLL_MILLIS));
+      const path = await api.path(id).catch(() => null);
+      if (path && isAnswered(path)) answer = path;
+    }
+    clearRequest(id);
+    const path = answer && (await settledPath(id, before, answer).catch(() => null));
+    const notice = { text: 'No answer from the AI coach has arrived.', fallback: true };
+    showCoached(id, path, answer ? null : notice);
   }
 
   /**

@@ -49,9 +49,14 @@ export function createCoachStrip(actions) {
   };
 }
 
-const working = ({ stepIds }) =>
-  `The AI coach is tailoring your next ${plural(stepIds.length, 'step')}. The plan is ready to ` +
-  'use meanwhile. This can take up to 45 seconds.';
+function working({ stepIds, isFollowed }) {
+  const steps = `your next ${plural(stepIds.length, 'step')}`;
+  return isFollowed
+    ? `The AI coach was already asked to tailor ${steps}. They appear here when they are ready; ` +
+        'the plan is ready to use meanwhile.'
+    : `The AI coach is tailoring ${steps}. The plan is ready to use meanwhile. This can take up ` +
+        'to 45 seconds.';
+}
 
 function coverage(path, agent) {
   const pending = pendingSteps(path);
