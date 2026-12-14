@@ -113,11 +113,10 @@ public class AgentGateway {
     } catch (InterruptedException e) {
       call.cancel(true);
       Thread.currentThread().interrupt();
-      return failed(
-          timing,
-          operation,
-          startedNanos,
-          new LlmException(LlmException.Kind.TIMEOUT, "Interrupted while waiting for the AI"));
+      // The caller went away, which says nothing about the health of the LLM.
+      circuitBreaker.releasePermission();
+      finish(timing, operation, "interrupted");
+      return new AgentResult.Unavailable<>("waiting for the AI service was interrupted", true);
     }
   }
 
