@@ -6,6 +6,7 @@ import io.micrometer.core.instrument.Timer;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
@@ -130,7 +131,7 @@ public class AgentGateway {
       // The service answered; this request just could not be served. Not a sign of an outage.
       circuitBreaker.onSuccess(elapsed, TimeUnit.NANOSECONDS);
     }
-    finish(timing, operation, kind.name().toLowerCase());
+    finish(timing, operation, kind.name().toLowerCase(Locale.ROOT));
     lastFailure.set(new AgentStatus.Failure(operation, kind.description(), Instant.now(clock)));
     log.warn("Agent call '{}' failed ({}): {}", operation, kind, failure.getMessage());
     return new AgentResult.Unavailable<>(kind.description(), kind.isRetryable());
