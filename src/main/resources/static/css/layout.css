@@ -1,0 +1,385 @@
+/* The frame of the page: header, agent bar, dock for messages, and the two columns. */
+
+.skip-link {
+  position: absolute;
+  left: 0.5rem;
+  top: -4rem;
+  z-index: 3;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+}
+
+.skip-link:focus {
+  top: 0.5rem;
+}
+
+.masthead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 0.5rem 1.25rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.learner-picker {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.learner-picker select {
+  width: auto;
+  max-width: 24rem;
+}
+
+.quiet-link {
+  font-size: var(--text-small);
+}
+
+/* The agent bar takes its colour from the state: blue when the LLM answers, amber when rules do. */
+
+.agent-bar {
+  --state: var(--ink-soft);
+  --state-soft: var(--sunken);
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+  min-height: 2.25rem;
+  padding: 0.25rem 1.25rem;
+  border-top: 1px solid var(--line);
+  background: var(--state-soft);
+  font-size: var(--text-small);
+}
+
+.agent-bar[data-state='ONLINE'] {
+  --state: var(--agent);
+  --state-soft: var(--agent-soft);
+}
+
+.agent-bar[data-state='DEGRADED'] {
+  --state: var(--caution);
+  --state-soft: var(--caution-soft);
+}
+
+.agent-status {
+  display: flex;
+  flex: 1 1 24rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.1rem 0.9rem;
+  min-width: 0;
+}
+
+.agent-pill {
+  padding: 0.1rem 0.6rem;
+  border-radius: 1rem;
+  background: var(--state);
+  color: var(--surface);
+  font-weight: 650;
+}
+
+.agent-model {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace;
+  font-size: 0.75rem;
+}
+
+.agent-failure {
+  color: var(--ink-soft);
+}
+
+.faults {
+  display: flex;
+  align-items: center;
+  border: 0;
+}
+
+.faults legend {
+  float: left;
+  margin-right: 0.6rem;
+  font-weight: 600;
+}
+
+.faults label {
+  position: relative;
+  font-weight: 400;
+}
+
+.faults input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.faults span {
+  display: block;
+  padding: 0.1rem 0.65rem;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+}
+
+.faults label:not(:last-child) span {
+  border-right: 0;
+}
+
+.faults label:first-of-type span {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.faults label:last-of-type span {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.faults input:checked + span {
+  background: var(--ink);
+  color: var(--surface);
+  font-weight: 600;
+}
+
+.faults input:focus-visible + span {
+  outline: 2px solid var(--route);
+  outline-offset: 2px;
+}
+
+/* Dock */
+
+.busy,
+.message,
+.error {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.5rem;
+  padding: 0.25rem 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.busy-agent {
+  position: relative;
+  background: var(--agent-soft);
+}
+
+.busy-agent::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--agent), transparent) 0 0 / 40% 100% no-repeat;
+  content: '';
+  animation: sweep 1.6s ease-in-out infinite;
+}
+
+@keyframes sweep {
+  from {
+    background-position: -70% 0;
+  }
+  to {
+    background-position: 170% 0;
+  }
+}
+
+.elapsed {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.message {
+  background: var(--good-soft);
+}
+
+.error {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.message > p,
+.error > div {
+  flex: 1;
+}
+
+/* Columns */
+
+.workspace {
+  display: grid;
+  grid-template-columns: 23rem minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+  max-width: 88rem;
+  margin: 0 auto;
+  padding: 1rem 1.25rem 3rem;
+}
+
+.course {
+  min-width: 0;
+}
+
+/* The profile stays next to whatever it affects. */
+@media (min-width: 60.01rem) {
+  .profile {
+    position: sticky;
+    top: calc(var(--masthead-height) + 1rem);
+    max-height: calc(100vh - var(--masthead-height) - 2rem);
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+}
+
+.panel {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.section-head > :first-child {
+  flex: 1 1 0;
+  min-width: 12rem;
+}
+
+.head-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-top: 1rem;
+}
+
+.tabs button {
+  position: relative;
+  top: 1px;
+  padding: 0.5rem 1rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: none;
+  color: var(--ink-soft);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.tabs button:hover {
+  color: var(--ink);
+}
+
+.tabs button[aria-selected='true'] {
+  border-color: var(--line) var(--line) var(--surface);
+  background: var(--surface);
+  box-shadow: inset 0 2px var(--route);
+  color: var(--ink);
+}
+
+.tabs + .panel,
+.tabs ~ .panel {
+  border-top-left-radius: 0;
+}
+
+.tab-count {
+  margin-left: 0.5rem;
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+  font-weight: 400;
+}
+
+@media (max-width: 60rem) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 0.75rem;
+  }
+}
+
+@media (max-width: 40rem) {
+  /* Only the dock stays in view: a sticky header this tall would cover half a phone screen. */
+  .masthead {
+    position: static;
+    border: 0;
+  }
+
+  .dock {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .topbar,
+  .agent-bar,
+  .busy,
+  .message,
+  .error {
+    padding-inline: 0.75rem;
+  }
+
+  .topbar {
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+  }
+
+  .brand {
+    flex: 1;
+  }
+
+  .learner-picker {
+    flex-basis: 100%;
+    order: 1;
+  }
+
+  .learner-picker label {
+    display: none;
+  }
+
+  .learner-picker select {
+    flex: 1;
+  }
+
+  .agent-status {
+    flex-basis: 100%;
+  }
+
+  .busy,
+  .message,
+  .error,
+  .notice {
+    flex-wrap: wrap;
+  }
+
+  .notice p {
+    flex-basis: 100%;
+  }
+
+  .tabs button {
+    flex: 1;
+    padding-inline: 0.25rem;
+  }
+
+  .tab-count {
+    display: block;
+    margin: 0;
+  }
+}

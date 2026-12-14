@@ -1,0 +1,700 @@
+/* One section per view. */
+
+/* New learner */
+
+.new-learner {
+  max-width: 38rem;
+  margin: 0 auto;
+  padding: 3rem 1.25rem;
+}
+
+.new-learner .lead {
+  margin-block: 0.5rem 1.5rem;
+  color: var(--ink-soft);
+}
+
+.profile-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.new-learner .profile-form {
+  grid-template-columns: 1fr 10rem;
+}
+
+.new-learner .form-actions {
+  grid-column: 1 / -1;
+}
+
+/* Profile */
+
+.profile h3 {
+  margin-block: 1rem 0.5rem;
+}
+
+.deletion {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+  justify-items: start;
+}
+
+.add-skill {
+  display: grid;
+  grid-template-columns: 1fr 4rem auto;
+  align-items: end;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-radius: var(--radius);
+  background: var(--sunken);
+}
+
+.add-skill .field:first-child {
+  grid-column: 1 / -1;
+}
+
+.skill-list {
+  margin-top: 0.5rem;
+}
+
+.skill-list + .muted,
+.add-skill + div > .muted {
+  margin-top: 0.75rem;
+}
+
+.skill-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7.25rem 3.1rem 1.75rem;
+  align-items: center;
+  gap: 0.35rem;
+  padding-block: 0.3rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.skill-row:last-child {
+  border-bottom: 0;
+}
+
+.skill-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.skill-row select,
+.skill-row input {
+  height: 1.875rem;
+  padding: 0 0.25rem;
+}
+
+/* Values in the list read as text until they are touched; the form above is where the eye goes. */
+.skill-row select:not(:focus):not(:hover),
+.skill-row input:not(:focus):not(:hover),
+.target select:not(:focus):not(:hover) {
+  border-color: var(--line);
+}
+
+.years {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  color: var(--ink-soft);
+}
+
+.years input {
+  appearance: textfield;
+  text-align: right;
+}
+
+.years input::-webkit-inner-spin-button {
+  display: none;
+}
+
+.skill-options {
+  position: fixed;
+  z-index: 4;
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+}
+
+.skill-options li {
+  padding: 0.35rem 0.6rem;
+  cursor: pointer;
+}
+
+.skill-options li:hover,
+.skill-options [aria-selected='true'] {
+  background: var(--agent-soft);
+}
+
+.skill-options .no-match {
+  color: var(--ink-soft);
+  cursor: default;
+}
+
+/* Goal */
+
+.goal-description {
+  display: -webkit-box;
+  max-width: 75ch;
+  margin-top: 0.25rem;
+  overflow: hidden;
+  color: var(--ink-soft);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.analysis {
+  max-width: 85ch;
+  margin-top: 0.5rem;
+}
+
+.goal [role='status'] .notice {
+  margin-bottom: 0;
+}
+
+.goal-choices {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 1.5rem;
+  margin-top: 0.75rem;
+}
+
+.goal-form {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  gap: 0.5rem;
+}
+
+.templates ul {
+  display: grid;
+  gap: 0.4rem;
+  max-height: 22rem;
+  margin-top: 0.75rem;
+  overflow: auto;
+}
+
+.template {
+  display: grid;
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+}
+
+.template:hover {
+  border-color: var(--line-strong);
+  background: var(--sunken);
+}
+
+.template:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Gap */
+
+.add-requirement {
+  display: grid;
+  grid-template-columns: minmax(0, 18rem) 9rem auto 1fr;
+  align-items: end;
+  gap: 0.5rem;
+  margin-block: 0.9rem 0.5rem;
+  padding: 0.75rem;
+  border-radius: var(--radius);
+  background: var(--sunken);
+}
+
+.gap-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.gap-table th,
+.gap-table td {
+  padding: 0.45rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.gap-table thead th {
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+}
+
+.gap-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.gap-table tbody .hint {
+  display: block;
+}
+
+.gap-table .number {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.gap-table .current {
+  white-space: nowrap;
+}
+
+.gap-table .target select {
+  width: 8.5rem;
+}
+
+.gap-table .remove {
+  width: 2.5rem;
+  padding-inline: 0;
+  text-align: right;
+}
+
+.origin-agent {
+  color: var(--agent);
+  font-weight: 600;
+}
+
+.status {
+  white-space: nowrap;
+}
+
+/* Status is told by shape and word, not only colour: an empty, half full or full circle. */
+.status-mark {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: 0.5rem;
+  border: 2px solid var(--route);
+  border-radius: 50%;
+  vertical-align: -0.08em;
+}
+
+.is-partial .status-mark {
+  background: linear-gradient(0deg, var(--route) 50%, transparent 50%);
+}
+
+.is-met .status-mark {
+  border-color: var(--good);
+  background: var(--good);
+}
+
+.is-met > td:not(.target, .remove),
+.is-met > th {
+  color: var(--ink-soft);
+}
+
+.empty {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  padding-block: 0.75rem;
+}
+
+/* The path as one line */
+
+.route-bar {
+  display: flex;
+  gap: 2px;
+  height: 0.75rem;
+  margin-block: 0.9rem;
+}
+
+.stretch {
+  flex: 1 1 0;
+  min-width: 3px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+}
+
+.stretch:first-child {
+  border-radius: 0.4rem 0 0 0.4rem;
+}
+
+.stretch:last-child {
+  border-radius: 0 0.4rem 0.4rem 0;
+}
+
+.stretch.is-done {
+  border-color: var(--route);
+  background: var(--route);
+}
+
+.stretch.is-next {
+  border-color: var(--route);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--route-soft) 0 3px,
+    color-mix(in oklab, var(--route) 45%, var(--surface)) 3px 6px
+  );
+}
+
+/* Steps hang on the plotted route: solid where the learner has been, dashed ahead of them. */
+
+.step {
+  position: relative;
+  padding: 0.55rem 0 0.55rem 2rem;
+}
+
+.step::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0.5625rem;
+  border-left: 2px dashed var(--line-strong);
+  content: '';
+}
+
+.step.is-done::before {
+  border-left: 2px solid var(--route);
+}
+
+.step:first-child::before {
+  top: 1.2rem;
+}
+
+.step:last-child::before {
+  bottom: auto;
+  height: 1.2rem;
+}
+
+.step:only-child::before {
+  display: none;
+}
+
+.waypoint {
+  position: absolute;
+  top: 1rem;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  font-size: 0.7rem;
+}
+
+.is-done .waypoint {
+  border-color: var(--route);
+  background: var(--route);
+  color: var(--surface);
+}
+
+.is-done .waypoint {
+  top: 0.75rem;
+}
+
+.is-next > .waypoint {
+  border-color: var(--route);
+  box-shadow: 0 0 0 4px var(--route-soft);
+}
+
+.is-next > .waypoint::after {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--route);
+  content: '';
+}
+
+.step + .step > .step-head {
+  border-top: 1px solid var(--line);
+}
+
+.step-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 6rem 8rem 8rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding-top: 0.35rem;
+}
+
+.step-title {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.5rem;
+  align-items: center;
+  padding: 0.1rem 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+button.step-title {
+  cursor: pointer;
+}
+
+.step-title .icon {
+  grid-row: span 2;
+  color: var(--ink-soft);
+}
+
+.step-title[aria-expanded='true'] .icon {
+  rotate: 90deg;
+}
+
+.step-skill {
+  font-weight: 650;
+}
+
+.step-levels {
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+}
+
+.step.is-done .step-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+}
+
+.step.is-done .step-head {
+  grid-template-columns: minmax(0, 1fr) 6rem 16.75rem;
+}
+
+.step-badges {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.step-hours,
+.step-date {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.step-date {
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+}
+
+.effort s {
+  color: var(--ink-soft);
+}
+
+.transfer {
+  max-width: 85ch;
+  margin-top: 0.4rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: var(--radius);
+  background: var(--good-soft);
+}
+
+.transfer strong {
+  color: var(--good);
+}
+
+/* Highlighted on the steps that are open; a quiet line on the others keeps the list scannable. */
+.transfer:has(+ .guidance[hidden]) {
+  margin: 0 0 0 1.5rem;
+  padding: 0;
+  background: none;
+  font-size: var(--text-small);
+}
+
+.guidance {
+  display: grid;
+  grid-template-columns: 4fr 3fr 3fr;
+  gap: 1.25rem;
+  margin-top: 0.6rem;
+}
+
+.guidance h4 {
+  margin-bottom: 0.2rem;
+  color: var(--ink-soft);
+}
+
+.guidance ul {
+  padding-left: 1.1rem;
+  list-style: disc;
+}
+
+/* Progress */
+
+.next-step {
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--route);
+  border-radius: var(--radius);
+}
+
+.next-label {
+  color: var(--route);
+  font-size: var(--text-small);
+  font-weight: 650;
+}
+
+.finished {
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius);
+  background: var(--good-soft);
+}
+
+.finished h2 {
+  color: var(--good);
+}
+
+.history {
+  scroll-margin-top: calc(var(--masthead-height) + 1rem);
+  margin-top: 1.25rem;
+}
+
+.revision {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: 0.75rem;
+  padding-block: 0.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.history h3 {
+  margin-bottom: 0.5rem;
+}
+
+.revision li {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+  gap: 0.75rem;
+}
+
+.revision li + li {
+  margin-top: 0.5rem;
+}
+
+.revision time {
+  font-size: var(--text-small);
+  white-space: nowrap;
+}
+
+.change-kind {
+  font-size: var(--text-small);
+  font-weight: 650;
+}
+
+.change-kind[data-kind='STEP_ADDED'] {
+  color: var(--route);
+}
+
+.change-kind[data-kind='STEP_COMPLETED'] {
+  color: var(--good);
+}
+
+.change-kind[data-kind='STEP_REMOVED'] {
+  text-decoration: line-through;
+}
+
+.change-kind[data-kind='EFFORT_ADJUSTED'] {
+  color: var(--agent);
+}
+
+@media (max-width: 40rem) {
+  .new-learner {
+    padding: 1.5rem 0.75rem;
+  }
+
+  .goal-choices,
+  .guidance {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .guidance {
+    gap: 0.6rem;
+  }
+
+  .add-requirement {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .add-requirement .field:first-child {
+    grid-column: 1 / -1;
+  }
+
+  /* The table becomes one block per skill. */
+  .gap-table thead {
+    display: none;
+  }
+
+  .gap-table,
+  .gap-table tbody {
+    display: block;
+  }
+
+  .gap-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0.35rem 0.5rem;
+    padding-block: 0.7rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .gap-table tbody th,
+  .gap-table td {
+    padding: 0;
+    border: 0;
+  }
+
+  .gap-table tbody th {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    padding-right: 2.5rem;
+  }
+
+  .gap-table .remove {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: start;
+    justify-self: end;
+  }
+
+  .gap-table .status {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .gap-table .number {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+
+  .gap-table .current {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .gap-table .target {
+    grid-column: 2 / -1;
+    grid-row: 3;
+  }
+
+  .step-head,
+  .step.is-done .step-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.35rem 0.75rem;
+  }
+
+  .step-date {
+    text-align: left;
+  }
+
+  .revision,
+  .revision li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.15rem;
+  }
+}
