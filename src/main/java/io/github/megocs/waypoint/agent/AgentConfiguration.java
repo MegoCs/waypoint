@@ -2,6 +2,12 @@ package io.github.megocs.waypoint.agent;
 
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
+import com.anthropic.core.RequestOptions;
+import com.anthropic.core.http.Headers;
+import com.anthropic.core.http.HttpClient;
+import com.anthropic.core.http.HttpRequest;
+import com.anthropic.core.http.HttpResponse;
+import com.anthropic.core.http.Interceptor;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import java.util.concurrent.ExecutorService;
@@ -34,6 +40,7 @@ class AgentConfiguration {
               .fromEnv()
               .timeout(properties.requestTimeout())
               .maxRetries(properties.maxRetries())
+              .addInterceptor(Interceptor.syncOnly(AgentConfiguration::requireCredentials))
               .build();
       log.info("Agent features use Claude model {}", properties.model());
       return new AnthropicLlmClient(client, properties);
@@ -44,6 +51,22 @@ class AgentConfiguration {
           e.getMessage());
       return new UnconfiguredLlmClient("No AI credentials are configured");
     }
+  }
+
+  /**
+   * Stops a request that carries no credentials. The SDK neither fails to build nor refuses to send
+   * without them, so their absence would come back as "credentials rejected" and look like an
+   * outage. Interceptors run after the SDK has added what it found, whatever the source.
+   */
+  static HttpResponse requireCredentials(
+      HttpClient next, HttpRequest request, RequestOptions options) {
+    Headers headers = request.headers();
+    if (headers.values("X-Api-Key").isEmpty() && headers.values("Authorization").isEmpty()) {
+      throw new LlmException(
+          LlmException.Kind.NOT_CONFIGURED,
+          "No Claude credentials found; run `ant auth login` or set ANTHROPIC_API_KEY");
+    }
+    return next.execute(request, options);
   }
 
   /** Opens after a run of failed calls so that an outage costs one timeout, not one per request. */
