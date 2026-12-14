@@ -103,7 +103,7 @@ class AgentGoalInterpreter implements GoalInterpreter {
               target.skillId(),
               Proficiency.valueOf(target.level().name()),
               RequirementOrigin.AGENT,
-              target.rationale()),
+              LlmText.tidy(target.rationale())),
           (first, repeated) ->
               first.targetLevel().isAtLeast(repeated.targetLevel()) ? first : repeated);
     }
@@ -114,10 +114,11 @@ class AgentGoalInterpreter implements GoalInterpreter {
           .withNotice(
               "The AI's answer contained no skills from the skill graph, so the requirements below come from rule-based matching instead.");
     }
+    String proposedSummary = LlmText.tidy(draft.summary());
     String summary =
-        draft.summary() == null || draft.summary().isBlank()
+        proposedSummary.isEmpty()
             ? "This goal takes %d skills.".formatted(accepted.size())
-            : draft.summary().strip();
+            : proposedSummary;
     @Nullable String notice =
         discarded == 0
             ? null
