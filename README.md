@@ -65,7 +65,12 @@ Set `WAYPOINT_AGENT_MODE=off` to never call Claude at all.
   requirements change, the path is replanned in place: finished steps stay, and every added or
   removed step is recorded with its reason.
 - **Agent.** Claude does what the graph cannot: it maps a goal written in your own words to skills and
-  levels, and it knows that C# shortens a Java step.
+  levels, and it knows that C# shortens a Java step. Its advice belongs to one goal and one profile:
+  when you choose a different goal, or remove or lower a skill it relied on, the affected steps go back
+  to standard guidance and can be tailored again.
+- **Access.** Creating a learner returns an access key once. Every request for that learner must send
+  it as a bearer token; the service stores only its hash, and no endpoint lists learners. The web UI
+  keeps the keys of its own profiles in the browser, so there is nothing to sign in to.
 
 The full contract is in [docs/api-contract.md](docs/api-contract.md), and a walkthrough in
 [docs/demo-script.md](docs/demo-script.md).
@@ -221,8 +226,8 @@ No test calls Claude and none needs a credential. Most replace the LLM client wi
 the real client run the Anthropic SDK against a local stub server.
 
 **Checked against the live Claude API** (`claude-opus-5-5`, effort `low`), by hand, on 14 Dec 2026:
-interpreting a free-text goal took 5 to 7 seconds and generating a path with eight tailored steps took 19 to
-24 seconds. A real rejection from the API (an account without credit), a simulated outage, a simulated
+interpreting a free-text goal took 5 to 7 seconds; a path appeared in well under a second and tailoring
+its next eight steps took about 20 seconds in a second request. A real rejection from the API (an account without credit), a simulated outage, a simulated
 timeout and the recovery after the circuit breaker's pause all ended in the rule-based answer with a notice.
 **Not verified:** refusal fallbacks, because no request was refused, and answer quality beyond reading a
 handful of results. The automated tests never call the real API.
@@ -242,11 +247,13 @@ handful of results. The automated tests never call the real API.
 
 ## Limitations
 
-- **No authentication.** Any caller can read, change and delete any learner. Do not expose the service
-  to a network you do not trust.
+- **A key, not an account.** A learner's data opens with its access key alone. A lost key cannot be
+  recovered, a key cannot be replaced, and a profile cannot be shared without sharing the key.
+  Registration is open, limited only by a global rate; limit it per client at your ingress.
 - **One LLM vendor.** Only Claude is supported. `LlmClient` is the interface another one would implement.
-- **LLM calls are synchronous.** Setting a free-text goal or generating a path keeps the request open
-  until Claude answers or the deadline passes.
+- **LLM calls are synchronous.** Setting a free-text goal keeps the request open until Claude answers or
+  the deadline passes. A path can be generated without waiting (`tailor=false`); the web UI does that
+  and asks the coach in a second request.
 - **Estimates are heuristics.** Hours are round figures per level, adjusted for related skills. They are
   not based on measurements.
 - **The skill graph is simplified.** Each skill has one parent at most, so some foundations are missing

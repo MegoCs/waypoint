@@ -20,6 +20,7 @@ Errors are RFC 9457 problem details (`application/problem+json`):
 | 401 | a learner's data was requested without a bearer credential (see Access) |
 | 403 | the access key is not this learner's key |
 | 404 | unknown learner, skill, step, or the learner has no path yet |
+| 429 | too many learners are being registered (`POST /learners`); `Retry-After` says when to try again |
 | 409 | the learner has no goal yet (gap, requirements, path need one); concurrent modification |
 
 Levels: `BEGINNER`, `INTERMEDIATE`, `ADVANCED`, `EXPERT` (`NONE` appears only as a current level).
@@ -35,6 +36,8 @@ Every other request whose path starts with `/learners/{id}` must send
   `WWW-Authenticate: Bearer`.
 - A bearer credential for a learner that does not exist: 404.
 - A bearer credential that is not this learner's key: 403.
+- A learner id that is not a UUID: 401 without a credential, 400 with one.
+- A method the path does not support answers 405 whether or not a key is sent; no data is involved.
 
 The key is `wp_` followed by 43 URL-safe characters (256 random bits). It is never logged and never
 appears in a URL. Reference data, `/agent`, `/agent/fault-injection`, the docs and the actuator
@@ -166,7 +169,8 @@ All three answer 409 when the learner has no goal.
 them. `next` is true for exactly the first pending step. `projectedFinish` is a date for pending
 steps and `null` for finished ones; `completedAt` is the reverse. `guidance.source` is `AGENT`
 (tailored by the LLM coach) or `RULES` (standard guidance); `guidance.transferNote` is nullable.
-`notice` is a message about this request, set for example when the LLM coach was unavailable.
+`notice` is a message about this request, set for example when the LLM coach was unavailable, or
+when the goal or profile changed while the coach was answering and its advice was left out.
 `changes` is the path's history, newest first (up to 50); `kind` is `PATH_CREATED`, `STEP_ADDED`,
 `STEP_REMOVED`, `STEP_COMPLETED` or `EFFORT_ADJUSTED`; `skillId`, `skillName` and `toLevel` are
 `null` for `PATH_CREATED`. `progress.projectedCompletion` is `null` when nothing is pending.
