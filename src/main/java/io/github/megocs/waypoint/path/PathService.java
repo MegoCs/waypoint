@@ -155,7 +155,12 @@ public class PathService {
         .findByLearnerIdForUpdate(event.learnerId())
         .ifPresent(path -> {
           Learner learner = loadLearner(event.learnerId());
-          path.replan(planner.plan(learner), event.reason(), UUID::randomUUID, now());
+          List<StepDraft> drafts = planner.plan(learner);
+          if (event.goalReplaced()) {
+            path.replanForNewGoal(drafts, event.reason(), UUID::randomUUID, now());
+          } else {
+            path.replan(drafts, event.reason(), UUID::randomUUID, now());
+          }
           paths.save(path);
         });
   }

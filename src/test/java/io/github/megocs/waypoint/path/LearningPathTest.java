@@ -181,6 +181,43 @@ class LearningPathTest {
       assertThat(step(JAVA_BEGINNER).estimatedHours()).isEqualTo(11);
       assertThat(step(JAVA_BEGINNER).guidance().transferNote()).isEqualTo("You know C# now");
     }
+
+    @Test
+    void aNewGoalDropsAdviceWrittenForTheOldOne() {
+      planned(JAVA_BEGINNER, DOCKER_BEGINNER);
+      path.tailor(Map.of(JAVA_BEGINNER.key(), advice(40)), NOW);
+      PathStep tailored = step(JAVA_BEGINNER);
+      path.drainUnsavedChanges();
+
+      path.replanForNewGoal(
+          List.of(JAVA_BEGINNER, GIT_BEGINNER), "Goal set: Git guru", UUID::randomUUID, LATER);
+
+      assertThat(step(JAVA_BEGINNER).id()).isEqualTo(tailored.id());
+      assertThat(step(JAVA_BEGINNER).guidance()).isEqualTo(JAVA_BEGINNER.guidance());
+      assertThat(step(JAVA_BEGINNER).estimatedHours()).isEqualTo(15);
+      assertThat(path.drainUnsavedChanges())
+          .filteredOn(change -> change.kind() == EFFORT_ADJUSTED)
+          .singleElement()
+          .satisfies(change -> {
+            assertThat(change.skillId()).isEqualTo(JAVA_BEGINNER.key().skillId());
+            assertThat(change.reason())
+                .isEqualTo(
+                    "15 h instead of 9 h. The earlier advice was written for your previous goal");
+          });
+    }
+
+    @Test
+    void aNewGoalLeavesFinishedAndStandardStepsAlone() {
+      planned(JAVA_BEGINNER, DOCKER_BEGINNER);
+      PathStep finished = finished(JAVA_BEGINNER);
+
+      path.replanForNewGoal(
+          List.of(DOCKER_BEGINNER), "Goal set: Containers", UUID::randomUUID, LATER);
+
+      assertThat(path.finishedSteps()).containsExactly(finished);
+      assertThat(step(DOCKER_BEGINNER).guidance().isStandard()).isTrue();
+      assertThat(path.drainUnsavedChanges()).isEmpty();
+    }
   }
 
   @Nested

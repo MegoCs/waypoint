@@ -124,14 +124,18 @@ public class LearnerService {
   }
 
   private Learner pursue(UUID learnerId, Goal goal, GoalInterpretation interpretation) {
-    return change(
-        learnerId,
-        learner ->
-            learner.pursue(
-                goal,
-                interpretation.analysis(),
-                Prerequisites.expand(interpretation.requirements(), graph)),
-        "Goal set: " + goal.title());
+    return transaction.execute(status -> {
+      Learner learner = load(learnerId);
+      // Setting the same goal again only retries its interpretation; it is not a new direction.
+      boolean replaced = learner.goal().filter(goal::equals).isEmpty();
+      learner.pursue(
+          goal,
+          interpretation.analysis(),
+          Prerequisites.expand(interpretation.requirements(), graph));
+      learners.update(learner);
+      events.publishEvent(new LearnerChanged(learnerId, "Goal set: " + goal.title(), replaced));
+      return load(learnerId);
+    });
   }
 
   /** Adds a skill to what the goal requires, or changes the level it requires. */
@@ -193,7 +197,7 @@ public class LearnerService {
       Learner learner = load(learnerId);
       mutation.accept(learner);
       learners.update(learner);
-      events.publishEvent(new LearnerChanged(learnerId, reason));
+      events.publishEvent(new LearnerChanged(learnerId, reason, false));
       return load(learnerId);
     });
   }

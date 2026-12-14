@@ -107,8 +107,8 @@ and the "Looking back" lines were written at the end.
   one path, reconciled with a fresh plan, with every difference appended to a history table.
 - **Choice:** one path per learner. `PathPlanner` is a pure function to ordered steps (one per
   skill level, topological order with a fixed tie-break). `LearningPath.replan` keeps finished
-  steps, keeps ids and tailoring of steps still wanted, and records each addition or removal with
-  its reason. Profile changes replan through a `LearnerChanged` event in the same transaction.
+  steps, keeps ids of steps still wanted and their tailoring unless the goal itself was replaced,
+  and records each change with its reason. Profile changes replan through a `LearnerChanged` event.
 - **Why:** the learner can see why the path changed, progress is never lost, and the same input
   gives the same plan, which keeps the LLM out of the critical path. Trade-off: old revisions
   cannot be viewed whole, only as changes.

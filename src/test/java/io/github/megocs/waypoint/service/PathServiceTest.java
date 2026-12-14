@@ -321,6 +321,33 @@ class PathServiceTest extends ServiceIntegrationTest {
     }
 
     @Test
+    void aDifferentGoalDropsAdviceWrittenForTheOldOne() {
+      UUID learnerId = registerWithJavaBackendGoal();
+      llm.answer(AgentAnswers.TAILORING, AgentAnswers.tailorEveryStep("For you", 40, CSHARP));
+      List<UUID> tailoredBefore =
+          tailored(paths.generate(learnerId)).stream().map(PathStep::id).toList();
+
+      learners.setGoalFromTemplate(learnerId, "backend-python");
+
+      PathReport report = paths.get(learnerId);
+      assertThat(report.path().pendingSteps())
+          .extracting(PathStep::id)
+          .containsAnyElementsOf(tailoredBefore);
+      assertThat(tailored(report)).isEmpty();
+    }
+
+    @Test
+    void settingTheSameGoalAgainKeepsTheTailoring() {
+      UUID learnerId = registerWithJavaBackendGoal();
+      llm.answer(AgentAnswers.TAILORING, AgentAnswers.tailorEveryStep("For you", 40, CSHARP));
+      List<PathStep> before = tailored(paths.generate(learnerId));
+
+      learners.setGoalFromTemplate(learnerId, "backend-java");
+
+      assertThat(tailored(paths.get(learnerId))).isEqualTo(before);
+    }
+
+    @Test
     void aChangeBeforeThereIsAPathCreatesNone() {
       UUID learnerId = registerWithJavaBackendGoal();
 

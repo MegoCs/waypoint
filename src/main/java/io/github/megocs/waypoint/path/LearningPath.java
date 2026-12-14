@@ -60,6 +60,27 @@ public final class LearningPath {
    */
   public boolean replan(
       List<StepDraft> drafts, String reason, Supplier<UUID> newStepId, Instant now) {
+    return replan(drafts, reason, newStepId, now, true);
+  }
+
+  /**
+   * Replans for a different goal. The coach wrote its advice for the previous goal, so steps that
+   * stay on the path go back to standard guidance and the planner's estimate, and can be tailored
+   * again.
+   *
+   * @return whether the set of steps changed
+   */
+  public boolean replanForNewGoal(
+      List<StepDraft> drafts, String reason, Supplier<UUID> newStepId, Instant now) {
+    return replan(drafts, reason, newStepId, now, false);
+  }
+
+  private boolean replan(
+      List<StepDraft> drafts,
+      String reason,
+      Supplier<UUID> newStepId,
+      Instant now,
+      boolean keepTailoring) {
     Set<StepKey> wanted = drafts.stream().map(StepDraft::key).collect(Collectors.toSet());
     Map<StepKey, PathStep> pendingByKey =
         steps.stream().filter(PathStep::isPending).collect(toMap(PathStep::key, identity()));
@@ -83,10 +104,13 @@ public final class LearningPath {
     List<PathStep> next = new ArrayList<>(finished);
     for (StepDraft draft : drafts) {
       PathStep kept = pendingByKey.get(draft.key());
-      next.add(
-          kept == null
-              ? PathStep.planned(newStepId.get(), draft, planRevision)
-              : refreshed(kept, draft));
+      if (kept == null) {
+        next.add(PathStep.planned(newStepId.get(), draft, planRevision));
+      } else if (keepTailoring || kept.guidance().isStandard()) {
+        next.add(refreshed(kept, draft));
+      } else {
+        next.add(untailored(kept, draft, planRevision, now));
+      }
     }
     this.steps = List.copyOf(next);
     this.revision = planRevision;
@@ -110,6 +134,21 @@ public final class LearningPath {
     return kept.guidance().isStandard()
         ? kept.with(draft.guidance(), draft.effort().estimatedHours())
         : kept;
+  }
+
+  private PathStep untailored(PathStep kept, StepDraft draft, int planRevision, Instant now) {
+    int hours = draft.effort().estimatedHours();
+    if (hours != kept.estimatedHours()) {
+      record(
+          PathChange.ofStep(
+              planRevision,
+              PathChange.Kind.EFFORT_ADJUSTED,
+              kept.key(),
+              "%d h instead of %d h. The earlier advice was written for your previous goal"
+                  .formatted(hours, kept.estimatedHours()),
+              now));
+    }
+    return kept.with(draft.guidance(), hours);
   }
 
   /**
