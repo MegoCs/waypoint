@@ -126,14 +126,13 @@ public class LearnerService {
   private Learner pursue(UUID learnerId, Goal goal, GoalInterpretation interpretation) {
     return transaction.execute(status -> {
       Learner learner = load(learnerId);
-      // Setting the same goal again only retries its interpretation; it is not a new direction.
-      boolean replaced = learner.goal().filter(goal::equals).isEmpty();
+      AdviceBasis before = AdviceBasis.of(learner);
       learner.pursue(
           goal,
           interpretation.analysis(),
           Prerequisites.expand(interpretation.requirements(), graph));
       learners.update(learner);
-      events.publishEvent(new LearnerChanged(learnerId, "Goal set: " + goal.title(), replaced));
+      announce(learner, "Goal set: " + goal.title(), before);
       return load(learnerId);
     });
   }
@@ -195,11 +194,16 @@ public class LearnerService {
   private Learner change(UUID learnerId, Consumer<Learner> mutation, String reason) {
     return transaction.execute(status -> {
       Learner learner = load(learnerId);
+      AdviceBasis before = AdviceBasis.of(learner);
       mutation.accept(learner);
       learners.update(learner);
-      events.publishEvent(new LearnerChanged(learnerId, reason, false));
+      announce(learner, reason, before);
       return load(learnerId);
     });
+  }
+
+  private void announce(Learner learner, String reason, AdviceBasis before) {
+    events.publishEvent(new LearnerChanged(learner.id(), reason, !before.stillHoldsFor(learner)));
   }
 
   private Learner load(UUID learnerId) {

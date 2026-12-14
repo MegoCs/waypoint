@@ -64,13 +64,13 @@ public final class LearningPath {
   }
 
   /**
-   * Replans for a different goal. The coach wrote its advice for the previous goal, so steps that
-   * stay on the path go back to standard guidance and the planner's estimate, and can be tailored
-   * again.
+   * Replans after a change that the coach's earlier advice does not survive, such as a different
+   * goal. Pending steps that stay on the path go back to standard guidance and the planner's
+   * estimate, and can be tailored again.
    *
    * @return whether the set of steps changed
    */
-  public boolean replanForNewGoal(
+  public boolean replanDroppingAdvice(
       List<StepDraft> drafts, String reason, Supplier<UUID> newStepId, Instant now) {
     return replan(drafts, reason, newStepId, now, false);
   }
@@ -109,7 +109,7 @@ public final class LearningPath {
       } else if (keepTailoring || kept.guidance().isStandard()) {
         next.add(refreshed(kept, draft));
       } else {
-        next.add(untailored(kept, draft, planRevision, now));
+        next.add(untailored(kept, draft, reason, planRevision, now));
       }
     }
     this.steps = List.copyOf(next);
@@ -136,7 +136,8 @@ public final class LearningPath {
         : kept;
   }
 
-  private PathStep untailored(PathStep kept, StepDraft draft, int planRevision, Instant now) {
+  private PathStep untailored(
+      PathStep kept, StepDraft draft, String reason, int planRevision, Instant now) {
     int hours = draft.effort().estimatedHours();
     if (hours != kept.estimatedHours()) {
       record(
@@ -144,8 +145,8 @@ public final class LearningPath {
               planRevision,
               PathChange.Kind.EFFORT_ADJUSTED,
               kept.key(),
-              "%d h instead of %d h. The earlier advice was written for your previous goal"
-                  .formatted(hours, kept.estimatedHours()),
+              "%d h instead of %d h. The earlier advice no longer applies (%s)"
+                  .formatted(hours, kept.estimatedHours(), reason),
               now));
     }
     return kept.with(draft.guidance(), hours);

@@ -337,6 +337,59 @@ class PathServiceTest extends ServiceIntegrationTest {
     }
 
     @Test
+    void forgettingASkillDropsTheAdvice() {
+      UUID learnerId = registerWithJavaBackendGoal();
+      llm.answer(AgentAnswers.TAILORING, AgentAnswers.tailorEveryStep("For you", 40, CSHARP));
+      List<UUID> tailoredBefore =
+          tailored(paths.generate(learnerId)).stream().map(PathStep::id).toList();
+
+      learners.forgetSkill(learnerId, CSHARP);
+
+      PathReport report = paths.get(learnerId);
+      assertThat(tailored(report)).isEmpty();
+      assertThat(report.path().pendingSteps()).extracting(PathStep::id).containsAll(tailoredBefore);
+      assertThat(changes(report, PathChange.Kind.EFFORT_ADJUSTED))
+          .filteredOn(change -> change.reason().contains("no longer applies"))
+          .hasSize(BATCH)
+          .allSatisfy(
+              change -> assertThat(change.reason()).endsWith("(Profile updated: C# removed)"));
+    }
+
+    @Test
+    void aLoweredSkillDropsTheAdviceWhichCanThenBeWrittenAgain() {
+      UUID learnerId = registerWithJavaBackendGoal();
+      llm.answer(AgentAnswers.TAILORING, AgentAnswers.tailorEveryStep("For an expert", 40, CSHARP));
+      paths.generate(learnerId);
+
+      learners.rateSkill(learnerId, skill(CSHARP, Proficiency.BEGINNER));
+
+      assertThat(tailored(paths.get(learnerId))).isEmpty();
+      llm.answer(
+          AgentAnswers.TAILORING, AgentAnswers.tailorEveryStep("For a beginner", 10, CSHARP));
+      assertThat(tailored(paths.tailor(learnerId)))
+          .hasSize(BATCH)
+          .allSatisfy(step -> assertThat(step.guidance().practice()).isEqualTo("For a beginner"));
+    }
+
+    @Test
+    void learningMoreAndEditingTheGapKeepTheAdvice() {
+      UUID learnerId = registerWithJavaBackendGoal();
+      llm.answer(AgentAnswers.TAILORING, AgentAnswers.tailorEveryStep("For you", 40, CSHARP));
+      PathReport generated = paths.generate(learnerId);
+      PathStep first = generated.path().nextStep().orElseThrow();
+      PathStep kept = tailored(generated).getLast();
+
+      learners.rateSkill(learnerId, skill(CSHARP, Proficiency.EXPERT));
+      learners.rateSkill(learnerId, skill(GOLANG, Proficiency.BEGINNER));
+      learners.forgetSkill(learnerId, KUBERNETES); // never stated, so nothing is lost
+      learners.requireSkill(learnerId, KUBERNETES, Proficiency.BEGINNER);
+      learners.waiveSkill(learnerId, KUBERNETES);
+      paths.completeStep(learnerId, first.id());
+
+      assertThat(paths.get(learnerId).path().step(kept.id())).contains(kept);
+    }
+
+    @Test
     void settingTheSameGoalAgainKeepsTheTailoring() {
       UUID learnerId = registerWithJavaBackendGoal();
       llm.answer(AgentAnswers.TAILORING, AgentAnswers.tailorEveryStep("For you", 40, CSHARP));

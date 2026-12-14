@@ -156,8 +156,8 @@ public class PathService {
         .ifPresent(path -> {
           Learner learner = loadLearner(event.learnerId());
           List<StepDraft> drafts = planner.plan(learner);
-          if (event.goalReplaced()) {
-            path.replanForNewGoal(drafts, event.reason(), UUID::randomUUID, now());
+          if (event.adviceOutdated()) {
+            path.replanDroppingAdvice(drafts, event.reason(), UUID::randomUUID, now());
           } else {
             path.replan(drafts, event.reason(), UUID::randomUUID, now());
           }
