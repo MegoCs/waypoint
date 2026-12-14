@@ -44,10 +44,10 @@ class AgentGatewayTest {
 
     boolean retryingHelps =
         switch (kind) {
-          case RATE_LIMITED, OVERLOADED, SERVER_ERROR, CONNECTION, TIMEOUT -> true;
+          case RATE_LIMITED, OVERLOADED, SERVER_ERROR, CONNECTION, TIMEOUT, INVALID_RESPONSE -> true;
           // Nobody but the operator can fix credentials.
           case NOT_CONFIGURED, UNAUTHORIZED -> false;
-          case REQUEST_REJECTED, REFUSED, INVALID_RESPONSE -> false;
+          case REQUEST_REJECTED, REFUSED -> false;
         };
     assertThat(result).isEqualTo(new AgentResult.Unavailable<>(kind.description(), retryingHelps));
     assertThat(agent.calls(OPERATION, kind.name().toLowerCase())).isOne();

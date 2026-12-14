@@ -43,11 +43,15 @@ public class LlmException extends RuntimeException {
     }
 
     /**
-     * Whether asking again later could succeed on its own. Outages pass, except rejected
-     * credentials: those stay rejected until someone replaces them.
+     * Whether asking again later could succeed on its own. Outages pass, and an unusable answer is
+     * unlikely to come out the same way twice; credentials stay rejected until someone replaces
+     * them.
      */
     public boolean isRetryable() {
-      return outage && this != UNAUTHORIZED;
+      return switch (this) {
+        case RATE_LIMITED, OVERLOADED, SERVER_ERROR, CONNECTION, TIMEOUT, INVALID_RESPONSE -> true;
+        case NOT_CONFIGURED, UNAUTHORIZED, REQUEST_REJECTED, REFUSED -> false;
+      };
     }
   }
 
