@@ -34,8 +34,7 @@ and the "Looking back" lines were written at the end.
   answered / was unavailable", virtual threads for blocking LLM calls. Spring Boot is the stack's
   mainstream framework, so the code can be judged against well-known conventions. Trade-off: more
   ceremony than Kotlin.
-- **Agent's role:** agent's choice from the stack list and scoring rules; the developer asked only
-  for a production-grade result. The skeleton came from Spring Initializr, then was rewritten.
+- **Agent's role:** agent's choice; the developer asked only for a production-grade result.
 - **Commits:** `3d8abfc`
 - **Looking back:** same choice. Boot 4.2 is recent (Jackson 3, modular starters), so several APIs
   had to be learned from the compiler instead of memory; that cost time but no design changes.
@@ -178,10 +177,9 @@ and the "Looking back" lines were written at the end.
   the reports, merged and re-verified.
 - **Commits:** `df1dad0`, `d82499e`, and the eleven merge commits from `a361da6` to `d89269a`
 - **Looking back:** worth it: 877 tests and about twenty production fixes arrived in parallel.
-  It was not free. The lead wrote controllers while the sessions were blocked, and the REST
-  session wrote its own before the scope change reached it (merge `2bb35af` keeps one). Two
-  sessions fixed the same race differently, giving the only conflict, and one timing-dependent
-  test only failed on the merged tree. Next time: one owner per service class, stated up front.
+  Not free: the lead and the REST session both wrote controllers (merge `2bb35af` keeps one), two
+  sessions fixed the same race differently, and one timing-dependent test only failed on the
+  merged tree. Next time: one owner per service class, stated up front.
 
 ## Extensions
 
