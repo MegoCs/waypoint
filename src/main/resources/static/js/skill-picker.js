@@ -4,6 +4,13 @@
 import { h } from './dom.js';
 import { uniqueId } from './components.js';
 
+/** How well a name matches: 0 is the name itself, 1 starts with the text, 2 only contains it. */
+function rank(name, typed) {
+  const candidate = name.toLowerCase();
+  if (candidate === typed) return 0;
+  return candidate.startsWith(typed) ? 1 : 2;
+}
+
 /**
  * @param options.graph returns all skills, as `{ id, name, parentId }`
  * @param options.taken returns the ids of skills that are already listed and not offered again
@@ -57,12 +64,9 @@ export function createSkillPicker({ graph, taken, name = 'skillId', placeholder 
 
   function show() {
     const typed = chosen ? '' : input.value.trim().toLowerCase();
-    const startsWithTyped = (skill) => skill.name.toLowerCase().startsWith(typed);
-    const found = offered().filter((skill) => skill.name.toLowerCase().includes(typed));
-    matches = [
-      ...found.filter(startsWithTyped),
-      ...found.filter((skill) => !startsWithTyped(skill)),
-    ];
+    matches = offered()
+      .filter((skill) => skill.name.toLowerCase().includes(typed))
+      .sort((a, b) => rank(a.name, typed) - rank(b.name, typed) || a.name.localeCompare(b.name));
     const names = new Map(graph().map((skill) => [skill.id, skill.name]));
     list.replaceChildren(
       ...matches.map((skill, index) =>

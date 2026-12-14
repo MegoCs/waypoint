@@ -12,7 +12,7 @@ import {
 import { h, replace } from '../dom.js';
 import { createSkillPicker } from '../skill-picker.js';
 import { watch } from '../store.js';
-import { isStorageKept } from '../profiles.js';
+import { isStorageKept } from '../storage.js';
 import { accessCopier, profileForm } from './learners.js';
 
 export function mountProfile(container, store, actions) {
@@ -32,8 +32,23 @@ export function mountProfile(container, store, actions) {
   });
   form.querySelector('.form-actions').append(button('Cancel', () => edit(false), { kind: 'quiet' }));
   const access = h('div', { class: 'access' });
-  const deletion = h('div', { class: 'deletion' });
-  editor.append(form, access, deletion);
+  const removal = twoStepAction({
+    label: 'Remove from this browser…',
+    question: () =>
+      `Remove ${store.state.learner.displayName} from this browser? The service keeps the profile, ` +
+      'but it opens again only with its id and key. Copy them above first, unless you have them.',
+    confirmLabel: 'Remove from this browser',
+    onconfirm: () => actions.removeFromBrowser(store.state.learner.id),
+  });
+  const deletion = twoStepAction({
+    label: 'Delete this learner…',
+    question: () =>
+      `Delete ${store.state.learner.displayName} with their goal, path and history, for every ` +
+      'browser?',
+    confirmLabel: 'Delete',
+    onconfirm: actions.deleteLearner,
+  });
+  editor.append(form, access, removal.element, deletion.element);
 
   function edit(open) {
     editor.hidden = !open;
@@ -45,7 +60,8 @@ export function mountProfile(container, store, actions) {
         h('p', { class: 'hint' }, 'Another browser can open this profile with its id and key.'),
         openProfile() && accessCopier(openProfile()),
       );
-      askToDelete(false);
+      removal.reset();
+      deletion.reset();
       form.elements.displayName.focus();
     } else {
       header.querySelector('button').focus();
@@ -55,29 +71,6 @@ export function mountProfile(container, store, actions) {
   /** The open learner's entry with the key; undefined once another tab has forgotten it. */
   const openProfile = () =>
     store.state.profiles.find(({ id }) => id === store.state.learner.id);
-
-  /** Deleting cannot be undone, so it takes a second, explicit click. */
-  function askToDelete(asking) {
-    if (!asking) {
-      replace(
-        deletion,
-        button('Delete this learner…', () => askToDelete(true), { kind: 'quiet' }),
-      );
-      return;
-    }
-    const keep = button('Keep', () => askToDelete(false));
-    replace(
-      deletion,
-      h('p', {}, `Delete ${store.state.learner.displayName} with their goal, path and history?`),
-      h(
-        'div',
-        { class: 'form-actions' },
-        actionButton('Delete', actions.deleteLearner, { kind: 'danger' }),
-        keep,
-      ),
-    );
-    keep.focus();
-  }
 
   // Said once per browser, beside the first profile it opens, until the learner dismisses it.
   let explainedId = null;
@@ -117,6 +110,33 @@ export function mountProfile(container, store, actions) {
       header.hidden = false;
     }
   });
+}
+
+/** A button for something that cannot be undone, which therefore takes a second, explicit click. */
+function twoStepAction({ label, question, confirmLabel, onconfirm }) {
+  const element = h('div', { class: 'two-step' });
+
+  function ask() {
+    const keep = button('Keep', () => reset().focus());
+    replace(
+      element,
+      h('p', {}, question()),
+      h(
+        'div',
+        { class: 'form-actions' },
+        actionButton(confirmLabel, onconfirm, { kind: 'danger' }),
+        keep,
+      ),
+    );
+    keep.focus();
+  }
+
+  function reset() {
+    const start = button(label, ask, { kind: 'quiet' });
+    replace(element, start);
+    return start;
+  }
+  return { element, reset };
 }
 
 const aboutTheKey = (profile, dismiss) =>

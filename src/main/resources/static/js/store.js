@@ -5,7 +5,7 @@ export const INITIAL_STATE = {
   /** Reference data: the skill graph and the goal templates. */
   skills: [],
   templates: [],
-  /** The profiles this browser has a key for: [{ id, displayName, accessKey }]. */
+  /** The profiles this browser has a key for: [{ id, displayName, goalTitle, accessKey }]. */
   profiles: [],
   /** A stored profile the service would not open, { id, displayName, status }, or null. */
   refused: null,
@@ -17,8 +17,8 @@ export const INITIAL_STATE = {
   path: null,
   /**
    * The last request to the LLM coach, by learner id, because it outlives a change of learner:
-   * { startedAt, stepIds } while it runs, then { notice: { text, fallback } } if the service said
-   * something about it.
+   * { startedAt, stepIds } while it runs, with isFollowed when another page sent it, such as this
+   * one before a reload; then { notice: { text, fallback } } if there is something to say about it.
    */
   coaching: {},
   agent: null,

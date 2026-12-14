@@ -33,10 +33,16 @@ export function mountLearnerPicker(container, store, actions) {
   });
 }
 
-/** The name, with the start of the id when two profiles share it. */
-function optionLabel({ id, displayName }, profiles) {
-  const isShared = profiles.some((other) => other.id !== id && other.displayName === displayName);
-  return isShared ? `${displayName} (${id.slice(0, 8)})` : displayName;
+const nameAndGoal = ({ displayName, goalTitle }) =>
+  goalTitle ? `${displayName} (${goalTitle})` : displayName;
+
+/** The name and goal, with the start of the id when two profiles have both in common. */
+function optionLabel(profile, profiles) {
+  const label = nameAndGoal(profile);
+  const isShared = profiles.some(
+    (other) => other.id !== profile.id && nameAndGoal(other) === label,
+  );
+  return isShared ? `${label}, ${profile.id.slice(0, 8)}` : label;
 }
 
 export function mountNewLearner(container, store, actions) {
@@ -155,11 +161,13 @@ export function mountRefusedProfile(container, store, actions) {
       container,
       h('h1', {}, `“${displayName}” cannot be opened`),
       h('p', {}, REFUSAL_REASONS[status]),
-      h('p', { class: 'muted' }, 'Forgetting it removes its name and key from this browser only.'),
+      h('p', { class: 'muted' }, 'Removing it drops its name and key from this browser only.'),
       h(
         'div',
         { class: 'form-actions' },
-        actionButton('Forget this profile', () => actions.forgetProfile(id), { kind: 'primary' }),
+        actionButton('Remove from this browser', () => actions.removeFromBrowser(id), {
+          kind: 'primary',
+        }),
         actionButton('Try again', () => actions.selectLearner(id), { focusKey: 'retry-profile' }),
       ),
       stored && accessCopier(stored),
