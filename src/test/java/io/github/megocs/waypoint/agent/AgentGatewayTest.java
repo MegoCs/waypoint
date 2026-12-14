@@ -96,9 +96,8 @@ class AgentGatewayTest {
 
   @Test
   void interruptedCallersDoNotCountAsAnOutage() {
-    llm.hang(Greeting.class);
-
     for (int i = 0; i < AgentFixture.FAILURE_THRESHOLD; i++) {
+      llm.hang(Greeting.class);
       Thread.currentThread().interrupt();
       ask();
       assertThat(Thread.interrupted()).isTrue();
