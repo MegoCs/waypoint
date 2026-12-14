@@ -132,7 +132,7 @@ class LearnerTest {
     assertThatIllegalStateException()
         .isThrownBy(() -> learner.require(requirement(JAVA, BEGINNER)));
     assertThatIllegalStateException()
-        .isThrownBy(() -> learner.requireIfAbsent(List.of(requirement(JAVA, BEGINNER))));
+        .isThrownBy(() -> learner.requireFoundations(List.of(requirement(JAVA, BEGINNER))));
     assertThat(learner.requirements()).isEmpty();
   }
 
@@ -146,14 +146,26 @@ class LearnerTest {
   }
 
   @Test
-  void requireIfAbsentLeavesExistingRequirementsAlone() {
+  void foundationsLeaveWhatTheLearnerAskedForAlone() {
     learner.pursue(GOAL, ANALYSIS, List.of(requirement(JAVA, BEGINNER)));
 
-    learner.requireIfAbsent(
+    learner.requireFoundations(
         List.of(requirement(JAVA, ADVANCED), requirement(DOCKER, INTERMEDIATE)));
 
     assertThat(learner.requirements())
         .containsExactlyInAnyOrder(requirement(JAVA, BEGINNER), requirement(DOCKER, INTERMEDIATE));
+  }
+
+  @Test
+  void aFoundationThatIsTooLowIsRaised() {
+    var weak = new Requirement(JAVA, BEGINNER, RequirementOrigin.PREREQUISITE, "For Spring Boot");
+    var strong = new Requirement(JAVA, INTERMEDIATE, RequirementOrigin.PREREQUISITE, "For more");
+    learner.pursue(GOAL, ANALYSIS, List.of(weak));
+
+    learner.requireFoundations(List.of(strong));
+    learner.requireFoundations(List.of(weak));
+
+    assertThat(learner.requirements()).containsExactly(strong);
   }
 
   @Test

@@ -144,7 +144,7 @@ them. `next` is true for exactly the first pending step. `projectedFinish` is a 
 steps and `null` for finished ones; `completedAt` is the reverse. `guidance.source` is `AGENT`
 (tailored by the LLM coach) or `RULES` (standard guidance); `guidance.transferNote` is nullable.
 `notice` is a message about this request, set for example when the LLM coach was unavailable.
-`changes` is the path's history, newest first (up to 20); `kind` is `PATH_CREATED`, `STEP_ADDED`,
+`changes` is the path's history, newest first (up to 50); `kind` is `PATH_CREATED`, `STEP_ADDED`,
 `STEP_REMOVED`, `STEP_COMPLETED` or `EFFORT_ADJUSTED`; `skillId`, `skillName` and `toLevel` are
 `null` for `PATH_CREATED`. `progress.projectedCompletion` is `null` when nothing is pending.
 

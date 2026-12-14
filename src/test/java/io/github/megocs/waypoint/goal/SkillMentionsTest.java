@@ -25,6 +25,12 @@ class SkillMentionsTest {
     ".net, the .NET platform",
     "node.js, APIs on Node.js.",
     "spring boot, learn Spring Boot 4",
+    "python, Python3 scripting",
+    "python, python3.12",
+    "java, upgrade to Java17+",
+    "html, HTML+CSS+JS",
+    "css, HTML+CSS+JS",
+    "js, HTML+CSS+JS",
   })
   void findsAWholeTermWhateverSurroundsIt(String phrase, String text) {
     assertThat(SkillMentions.containsPhrase(text.toLowerCase(Locale.ROOT), phrase)).isTrue();
@@ -42,6 +48,9 @@ class SkillMentionsTest {
     "js, json",
     ".net, asp.network",
     "git, github",
+    "java, java2d",
+    "react, react native",
+    "native, react-native",
   })
   void doesNotFindATermInsideALongerOne(String phrase, String text) {
     assertThat(SkillMentions.containsPhrase(text, phrase)).isFalse();
@@ -55,6 +64,7 @@ class SkillMentionsTest {
     "vue, Vue.js",
     "node, Node.js",
     "nextjs, Next.js",
+    "react-native, React Native",
     "nestjs, Nest.js",
     "express, Express.js",
     "postgres, PostgreSQL",
@@ -62,6 +72,11 @@ class SkillMentionsTest {
     "go lang, Golang",
     "csharp, C#",
     "dotnet, .NET",
+    "asp.net, .NET",
+    "asp.net core, .NET Core",
+    "rest apis, REST API",
+    "restful apis, REST API",
+    "apis, API",
     "gcp, Google Cloud",
     "spring, Spring Boot",
     "tailwindcss, Tailwind",
@@ -95,6 +110,13 @@ class SkillMentionsTest {
   void namingAJavaScriptRuntimeDoesNotCountAsNamingJavaScript() {
     assertThat(namesIn("Build services on Node.js and Next.js"))
         .containsExactlyInAnyOrder("Node.js", "Next.js");
+  }
+
+  @Test
+  void reactNativeIsNotReact() {
+    assertThat(namesIn("Build apps with React Native")).containsExactly("React Native");
+    assertThat(namesIn("Go from React to React Native"))
+        .containsExactlyInAnyOrder("React.js", "React Native");
   }
 
   @ParameterizedTest

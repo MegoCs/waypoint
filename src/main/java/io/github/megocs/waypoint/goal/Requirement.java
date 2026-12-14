@@ -23,6 +23,17 @@ public record Requirement(
     }
   }
 
+  /**
+   * What is required once the same skill is also needed as a foundation. Only a foundation gives
+   * way to a foundation, and only to a higher level; a requirement of any other origin was asked
+   * for explicitly and stays as it is.
+   */
+  public Requirement orStrongerFoundation(Requirement foundation) {
+    return origin == RequirementOrigin.PREREQUISITE && targetLevel.isBelow(foundation.targetLevel)
+        ? foundation
+        : this;
+  }
+
   public Requirement withTargetLevel(Proficiency level) {
     return new Requirement(skillId, level, origin, rationale);
   }

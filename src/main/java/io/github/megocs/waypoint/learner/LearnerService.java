@@ -144,8 +144,9 @@ public class LearnerService {
         learner -> {
           requireGoal(learner);
           learner.require(requirement);
-          // Foundations of the new skill come along, without touching what is already required.
-          learner.requireIfAbsent(Prerequisites.expand(List.of(requirement), graph));
+          // Expands this skill alone: a foundation the learner removed only comes back if this
+          // skill needs it.
+          learner.requireFoundations(Prerequisites.expand(List.of(requirement), graph));
         },
         "Requirement set: %s at %s".formatted(skill.name(), targetLevel.label()));
   }

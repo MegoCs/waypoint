@@ -112,10 +112,14 @@ public final class Learner {
     requirements.put(requirement.skillId(), requirement);
   }
 
-  /** Adds requirements for skills that have none yet; existing requirements are left alone. */
-  public void requireIfAbsent(Collection<Requirement> candidates) {
+  /**
+   * Adds the foundations that a requirement brings along. A foundation that is already there is
+   * raised when it is too low; explicit requirements are left alone.
+   */
+  public void requireFoundations(Collection<Requirement> foundations) {
     requireGoal();
-    candidates.forEach(candidate -> requirements.putIfAbsent(candidate.skillId(), candidate));
+    foundations.forEach(foundation ->
+        requirements.merge(foundation.skillId(), foundation, Requirement::orStrongerFoundation));
   }
 
   /** Drops the requirement for a skill; returns whether there was one. */
