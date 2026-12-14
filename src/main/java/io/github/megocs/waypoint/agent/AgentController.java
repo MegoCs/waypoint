@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/agent")
-@Tag(name = "Agent")
+@Tag(name = "Agent", description = "Whether the LLM is in use, and failure drills")
 class AgentController {
 
   private final AgentGateway agent;
@@ -18,8 +18,8 @@ class AgentController {
   }
 
   @GetMapping
-  @Operation(summary = "Tell whether the LLM is answering or rules are standing in for it")
-  AgentStatus getAgentStatus() {
+  @Operation(summary = "Whether the agent features can currently use the LLM")
+  AgentStatus status() {
     return agent.status();
   }
 }

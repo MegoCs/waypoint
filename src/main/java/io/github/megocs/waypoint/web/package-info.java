@@ -1,4 +1,7 @@
-/** What all endpoints share: how errors leave the API and how the API describes itself. */
+/**
+ * What every endpoint shares: error responses and API documentation. Controllers themselves live
+ * with their feature.
+ */
 @NullMarked
 package io.github.megocs.waypoint.web;
 

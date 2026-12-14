@@ -1,5 +1,6 @@
 package io.github.megocs.waypoint.goal;
 
+import io.github.megocs.waypoint.skill.Proficiency;
 import io.github.megocs.waypoint.skill.SkillGraph;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -13,17 +14,35 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Reference data")
 class GoalTemplateController {
 
-  private final GoalCatalog catalog;
-  private final SkillGraph graph;
+  private final List<TemplateView> templates;
 
   GoalTemplateController(GoalCatalog catalog, SkillGraph graph) {
-    this.catalog = catalog;
-    this.graph = graph;
+    this.templates =
+        catalog.all().stream().map(template -> TemplateView.of(template, graph)).toList();
   }
 
+  record TemplateView(
+      String id, GoalKind kind, String title, String description, List<SkillTargetView> skills) {
+
+    static TemplateView of(GoalTemplate template, SkillGraph graph) {
+      return new TemplateView(
+          template.id(),
+          template.kind(),
+          template.title(),
+          template.description(),
+          template.skills().stream()
+              .map(target ->
+                  new SkillTargetView(
+                      target.skillId(), graph.get(target.skillId()).name(), target.level()))
+              .toList());
+    }
+  }
+
+  record SkillTargetView(int skillId, String skillName, Proficiency level) {}
+
   @GetMapping
-  @Operation(summary = "List the ready-made goals and the skills they require")
-  List<GoalTemplateView> listGoalTemplates() {
-    return catalog.all().stream().map(template -> GoalTemplateView.of(template, graph)).toList();
+  @Operation(summary = "Ready-made goals that can be applied without an LLM")
+  List<TemplateView> list() {
+    return templates;
   }
 }

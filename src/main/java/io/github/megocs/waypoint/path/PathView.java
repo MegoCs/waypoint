@@ -4,23 +4,23 @@ import io.github.megocs.waypoint.skill.Proficiency;
 import io.github.megocs.waypoint.skill.SkillGraph;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 /**
- * @param notice a message about this request, for example that the LLM coach was unavailable
- * @param steps finished steps first, then pending ones in the order to take them
- * @param changes the latest history entries, newest first
+ * A learning path as the API returns it: finished steps, then the steps still to take in order,
+ * with progress and the history of changes.
  */
 record PathView(
     UUID id,
     int revision,
     @Nullable String notice,
     ProgressView progress,
-    List<PathStepView> steps,
-    List<PathChangeView> changes) {
+    List<StepView> steps,
+    List<ChangeView> changes) {
 
   record ProgressView(
       int totalSteps,
@@ -45,10 +45,7 @@ record PathView(
     }
   }
 
-  /**
-   * @param next whether this is the step to work on now
-   */
-  record PathStepView(
+  record StepView(
       UUID id,
       int position,
       int skillId,
@@ -62,46 +59,9 @@ record PathView(
       @Nullable LocalDate projectedFinish,
       int addedInRevision,
       boolean next,
-      GuidanceView guidance) {
+      StepGuidance guidance) {}
 
-    static PathStepView of(PathStep step, int position, Progress progress, SkillGraph graph) {
-      return new PathStepView(
-          step.id(),
-          position,
-          step.skillId(),
-          graph.get(step.skillId()).name(),
-          step.fromLevel(),
-          step.toLevel(),
-          step.status(),
-          step.baseHours(),
-          step.estimatedHours(),
-          step.completedAt(),
-          progress.projectedFinishOf(step.id()).orElse(null),
-          step.addedInRevision(),
-          step.id().equals(progress.nextStepId()),
-          GuidanceView.of(step.guidance()));
-    }
-  }
-
-  record GuidanceView(
-      StepGuidance.Source source,
-      List<String> focus,
-      String practice,
-      String doneWhen,
-      @Nullable String transferNote) {
-
-    static GuidanceView of(StepGuidance guidance) {
-      return new GuidanceView(
-          guidance.source(),
-          guidance.focus(),
-          guidance.practice(),
-          guidance.doneWhen(),
-          guidance.transferNote());
-    }
-  }
-
-  /** The skill and level are absent for changes to the path as a whole. */
-  record PathChangeView(
+  record ChangeView(
       int revision,
       PathChange.Kind kind,
       @Nullable Integer skillId,
@@ -110,9 +70,9 @@ record PathView(
       String reason,
       Instant occurredAt) {
 
-    static PathChangeView of(PathChange change, SkillGraph graph) {
+    static ChangeView of(PathChange change, SkillGraph graph) {
       Integer skillId = change.skillId();
-      return new PathChangeView(
+      return new ChangeView(
           change.revision(),
           change.kind(),
           skillId,
@@ -125,16 +85,36 @@ record PathView(
 
   static PathView of(PathReport report, SkillGraph graph) {
     LearningPath path = report.path();
-    List<PathStepView> steps = new ArrayList<>();
-    for (PathStep step : path.steps()) {
-      steps.add(PathStepView.of(step, steps.size(), report.progress(), graph));
-    }
+    Progress progress = report.progress();
+    List<PathStep> ordered =
+        Stream.concat(path.finishedSteps().stream(), path.pendingSteps().stream()).toList();
+    List<StepView> steps =
+        IntStream.range(0, ordered.size())
+            .mapToObj(position -> {
+              PathStep step = ordered.get(position);
+              return new StepView(
+                  step.id(),
+                  position,
+                  step.skillId(),
+                  graph.get(step.skillId()).name(),
+                  step.fromLevel(),
+                  step.toLevel(),
+                  step.status(),
+                  step.baseHours(),
+                  step.estimatedHours(),
+                  step.completedAt(),
+                  progress.projectedFinishOf(step.id()).orElse(null),
+                  step.addedInRevision(),
+                  step.id().equals(progress.nextStepId()),
+                  step.guidance());
+            })
+            .toList();
     return new PathView(
         path.id(),
         path.revision(),
         report.notice(),
-        ProgressView.of(report.progress()),
+        ProgressView.of(progress),
         steps,
-        report.recentChanges().stream().map(change -> PathChangeView.of(change, graph)).toList());
+        report.recentChanges().stream().map(change -> ChangeView.of(change, graph)).toList());
   }
 }

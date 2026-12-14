@@ -1,13 +1,26 @@
 package io.github.megocs.waypoint.learner;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import io.github.megocs.waypoint.goal.Goal;
+import io.github.megocs.waypoint.goal.GoalKind;
+import io.github.megocs.waypoint.skill.Proficiency;
 import io.github.megocs.waypoint.skill.SkillGraph;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -23,7 +36,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 @RestController
 @RequestMapping("/api/v1/learners")
-@Tag(name = "Learners")
+@Tag(name = "Learners", description = "Skill profile and goal")
 class LearnerController {
 
   private final LearnerService learners;
@@ -34,80 +47,132 @@ class LearnerController {
     this.graph = graph;
   }
 
+  record RegisterLearnerRequest(
+      @NotBlank @Size(max = 100) String displayName,
+      @NotNull @Min(1) @Max(80) Integer weeklyHours,
+      @Nullable List<@NotNull @Valid StatedSkill> skills) {}
+
+  record StatedSkill(
+      @NotNull Integer skillId,
+      @NotNull Proficiency level,
+      @Nullable @DecimalMin("0") @DecimalMax("60") BigDecimal yearsOfExperience) {
+
+    LearnerSkill toLearnerSkill() {
+      return new LearnerSkill(skillId, level, years(yearsOfExperience));
+    }
+  }
+
+  record UpdateProfileRequest(
+      @NotBlank @Size(max = 100) String displayName,
+      @NotNull @Min(1) @Max(80) Integer weeklyHours) {}
+
+  record RateSkillRequest(
+      @NotNull Proficiency level,
+      @Nullable @DecimalMin("0") @DecimalMax("60") BigDecimal yearsOfExperience) {}
+
+  /** Either a template to apply, or a goal in the learner's own words. */
+  record SetGoalRequest(
+      @Nullable String templateId,
+      @Nullable GoalKind kind,
+      @Nullable @Size(max = 200) String title,
+      @Nullable @Size(max = 4000) String description) {
+
+    @JsonIgnore
+    @AssertTrue(message = "provide either templateId, or both kind and title")
+    boolean isGoal() {
+      return usesTemplate() || (kind != null && title != null && !title.isBlank());
+    }
+
+    boolean usesTemplate() {
+      return templateId != null && !templateId.isBlank();
+    }
+  }
+
+  record LearnerSummaryView(
+      UUID id, String displayName, @Nullable String goalTitle, java.time.Instant createdAt) {}
+
   @PostMapping
-  @Operation(summary = "Create a learner, optionally with the skills they already have")
-  @ApiResponse(responseCode = "201", description = "Created")
-  ResponseEntity<LearnerView> registerLearner(@Valid @RequestBody RegisterLearnerRequest request) {
-    Learner learner =
-        learners.register(request.displayName(), request.weeklyHours(), request.learnerSkills());
+  @Operation(summary = "Register a learner, optionally with their skills")
+  ResponseEntity<LearnerView> register(@Valid @RequestBody RegisterLearnerRequest request) {
+    List<LearnerSkill> skills =
+        request.skills() == null
+            ? List.of()
+            : request.skills().stream().map(StatedSkill::toLearnerSkill).toList();
+    Learner learner = learners.register(request.displayName(), request.weeklyHours(), skills);
     URI location =
-        ServletUriComponentsBuilder.fromCurrentRequestUri().path("/{id}").build(learner.id());
+        ServletUriComponentsBuilder.fromCurrentRequest()
+            .path("/{id}")
+            .buildAndExpand(learner.id())
+            .toUri();
     return ResponseEntity.created(location).body(view(learner));
   }
 
   @GetMapping
-  @Operation(summary = "List all learners")
-  List<LearnerSummaryView> listLearners() {
-    return learners.list().stream().map(LearnerSummaryView::of).toList();
+  @Operation(summary = "All learners, for picking one")
+  List<LearnerSummaryView> list() {
+    return learners.list().stream()
+        .map(summary ->
+            new LearnerSummaryView(
+                summary.id(), summary.displayName(), summary.goalTitle(), summary.createdAt()))
+        .toList();
   }
 
   @GetMapping("/{learnerId}")
-  @Operation(summary = "Get a learner's profile and goal")
-  LearnerView getLearner(@PathVariable UUID learnerId) {
+  @Operation(summary = "A learner's profile: skills, levels, experience and goal")
+  LearnerView get(@PathVariable UUID learnerId) {
     return view(learners.get(learnerId));
   }
 
   @PutMapping("/{learnerId}")
-  @Operation(summary = "Change a learner's name and weekly study time")
-  LearnerView updateLearner(
-      @PathVariable UUID learnerId, @Valid @RequestBody UpdateLearnerRequest request) {
+  @Operation(summary = "Change name and weekly study hours")
+  LearnerView update(
+      @PathVariable UUID learnerId, @Valid @RequestBody UpdateProfileRequest request) {
     return view(learners.updateProfile(learnerId, request.displayName(), request.weeklyHours()));
   }
 
   @DeleteMapping("/{learnerId}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  @Operation(summary = "Delete a learner with their goal and path")
-  void deleteLearner(@PathVariable UUID learnerId) {
+  @Operation(summary = "Delete a learner and their path")
+  void delete(@PathVariable UUID learnerId) {
     learners.delete(learnerId);
   }
 
   @PutMapping("/{learnerId}/skills/{skillId}")
-  @Operation(
-      summary = "Add a skill to the profile or change its level",
-      description = "An existing learning path is replanned in the same request.")
+  @Operation(summary = "Add a skill to the profile or change its level")
   LearnerView rateSkill(
       @PathVariable UUID learnerId,
       @PathVariable int skillId,
       @Valid @RequestBody RateSkillRequest request) {
-    return view(learners.rateSkill(learnerId, request.toLearnerSkill(skillId)));
+    var rating = new LearnerSkill(skillId, request.level(), years(request.yearsOfExperience()));
+    return view(learners.rateSkill(learnerId, rating));
   }
 
   @DeleteMapping("/{learnerId}/skills/{skillId}")
-  @Operation(
-      summary = "Remove a skill from the profile",
-      description = "An existing learning path is replanned in the same request.")
+  @Operation(summary = "Remove a skill from the profile")
   LearnerView forgetSkill(@PathVariable UUID learnerId, @PathVariable int skillId) {
     return view(learners.forgetSkill(learnerId, skillId));
   }
 
   @PutMapping("/{learnerId}/goal")
   @Operation(
-      summary = "Set the goal, in free text or from a template",
+      summary = "Set the goal, from free text or a template",
       description =
-          "A free-text goal is interpreted by the LLM, which may take several seconds. When the LLM "
-              + "is unavailable, rules interpret the goal instead and analysis.notice says so.")
+          "Free text is interpreted by the LLM and may take several seconds. It always succeeds:"
+              + " when the LLM is unavailable, rules answer and analysis.notice says so.")
   LearnerView setGoal(@PathVariable UUID learnerId, @Valid @RequestBody SetGoalRequest request) {
-    Learner learner =
-        switch (request) {
-          case SetGoalRequest.FreeTextGoal freeText ->
-              learners.setGoal(learnerId, freeText.toGoal());
-          case SetGoalRequest.TemplateGoal(String templateId) ->
-              learners.setGoalFromTemplate(learnerId, templateId);
-        };
-    return view(learner);
+    if (request.usesTemplate()) {
+      return view(learners.setGoalFromTemplate(learnerId, request.templateId().strip()));
+    }
+    String description = request.description() == null ? "" : request.description();
+    return view(
+        learners.setGoal(learnerId, new Goal(request.kind(), request.title(), description)));
   }
 
   private LearnerView view(Learner learner) {
     return LearnerView.of(learner, graph);
+  }
+
+  private static BigDecimal years(@Nullable BigDecimal yearsOfExperience) {
+    return yearsOfExperience == null ? BigDecimal.ZERO : yearsOfExperience;
   }
 }

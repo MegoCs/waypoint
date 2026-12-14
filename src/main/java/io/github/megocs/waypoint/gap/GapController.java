@@ -1,13 +1,18 @@
 package io.github.megocs.waypoint.gap;
 
 import io.github.megocs.waypoint.goal.Goal;
+import io.github.megocs.waypoint.goal.RequirementOrigin;
 import io.github.megocs.waypoint.learner.GoalRequiredException;
 import io.github.megocs.waypoint.learner.Learner;
 import io.github.megocs.waypoint.learner.LearnerService;
+import io.github.megocs.waypoint.skill.Proficiency;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -18,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/learners/{learnerId}/gap")
-@Tag(name = "Gap analysis")
+@Tag(name = "Gap", description = "What the goal requires compared with what the learner knows")
 class GapController {
 
   private final LearnerService learners;
@@ -29,16 +34,60 @@ class GapController {
     this.analyzer = analyzer;
   }
 
+  record RequireSkillRequest(@NotNull Proficiency targetLevel) {}
+
+  record GapView(String goalTitle, Summary summary, List<Item> items) {
+
+    record Summary(long missing, long partial, long met, int totalHours) {}
+
+    record Item(
+        int skillId,
+        String skillName,
+        Proficiency currentLevel,
+        @Nullable SkillRef inferredFrom,
+        Proficiency targetLevel,
+        GapItem.Status status,
+        RequirementOrigin origin,
+        @Nullable String rationale,
+        int estimatedHours) {
+
+      static Item of(GapItem item) {
+        var inferredFrom = item.known().inferredFrom();
+        return new Item(
+            item.skill().id(),
+            item.skill().name(),
+            item.known().level(),
+            inferredFrom == null ? null : new SkillRef(inferredFrom.id(), inferredFrom.name()),
+            item.requirement().targetLevel(),
+            item.status(),
+            item.requirement().origin(),
+            item.requirement().rationale(),
+            item.estimatedHours());
+      }
+    }
+
+    record SkillRef(int skillId, String skillName) {}
+
+    static GapView of(Goal goal, GapAnalysis analysis) {
+      return new GapView(
+          goal.title(),
+          new Summary(
+              analysis.count(GapItem.Status.MISSING),
+              analysis.count(GapItem.Status.PARTIAL),
+              analysis.count(GapItem.Status.MET),
+              analysis.totalHours()),
+          analysis.items().stream().map(Item::of).toList());
+    }
+  }
+
   @GetMapping
-  @Operation(summary = "Compare what the goal requires with what the learner knows")
-  GapView getGap(@PathVariable UUID learnerId) {
+  @Operation(summary = "The gap between the learner's skills and their goal, open gaps first")
+  GapView get(@PathVariable UUID learnerId) {
     return view(learners.get(learnerId));
   }
 
   @PutMapping("/skills/{skillId}")
-  @Operation(
-      summary = "Add a skill to what the goal requires or change its target level",
-      description = "An existing learning path is replanned in the same request.")
+  @Operation(summary = "Add a skill to the goal's requirements or change its target level")
   GapView requireSkill(
       @PathVariable UUID learnerId,
       @PathVariable int skillId,
@@ -47,15 +96,13 @@ class GapController {
   }
 
   @DeleteMapping("/skills/{skillId}")
-  @Operation(
-      summary = "Remove a skill from what the goal requires",
-      description = "An existing learning path is replanned in the same request.")
+  @Operation(summary = "Remove a skill from the goal's requirements")
   GapView waiveSkill(@PathVariable UUID learnerId, @PathVariable int skillId) {
     return view(learners.waiveSkill(learnerId, skillId));
   }
 
   private GapView view(Learner learner) {
     Goal goal = learner.goal().orElseThrow(GoalRequiredException::new);
-    return GapView.of(goal.title(), analyzer.analyze(learner));
+    return GapView.of(goal, analyzer.analyze(learner));
   }
 }
