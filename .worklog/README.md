@@ -1,80 +1,91 @@
 # Work log
 
-Record the decisions that shaped your solution, and why you made them. Pick real choices you had to weigh, not every small step. Judges and reviewers read this alongside your code, demo and agent files.
+The decisions that shaped Waypoint, and why they were made. Each decision has an ID; every commit
+that carries a decision out ends with a `Decision: D<n>` trailer, so
+`git log --grep="Decision: D4" --oneline` lists the code behind it.
 
-Keep it short: a few lines per field is enough. Don't put your name or other personal details in this file.
-
-## Linking decisions to your git history
-
-Every decision must be traceable in your commits. Follow these three rules:
-
-1. **Give each decision an ID**: `D1`, `D2`, `D3`, and so on, in the order you make them.
-2. **Log it when you make it.** Add the entry to this file in the same commit as the first code that carries the decision out, or in an earlier commit. Don't write the log at the end.
-3. **Tag every commit that carries the decision out** with a trailer on the last line of the commit message:
-
-   ```
-   Add retry wrapper for outbound HTTP calls
-
-   Decision: D4
-   ```
-
-   A commit that carries out more than one decision gets one trailer line per decision.
-
-Don't squash, rebase or force-push your history, because that removes the link between this log and your code.
-
-Check your links before you submit:
-
-```
-git log --grep="Decision: D4" --oneline
-git log --oneline -- .worklog/README.md
-```
-
-The first command should list the commits for that decision. The second should show this file growing over the five days, not appearing in one commit at the end.
+**How this was built, stated plainly.** This entry was built outside the hackathon timeline, on
+14 Dec 2026, in one continuous coding-agent session rather than over five days. The developer's
+instruction was to take the brief over end to end at production standard; the agent read the brief
+and starter kit, proposed and made the decisions below, and wrote the code. "When" therefore gives
+the order within that session instead of a day number, and "Agent's role" says honestly who decided
+what.
 
 ## About your build
 
 | | |
 |---|---|
-| Stack you built in | |
-| Interface (API, CLI, UI, other) | |
-| Coding agent(s) and model(s) | |
-| LLM used in the agent feature | |
-| Extensions built, if any | |
+| Stack you built in | Java 25, Spring Boot 4.2 (home stack: C# / .NET, distance: close) |
+| Interface (API, CLI, UI, other) | REST API (OpenAPI at `/docs`) and a web UI served by the same service |
+| Coding agent(s) and model(s) | Claude Code (desktop app), Claude Fable 5.2 |
+| LLM used in the agent feature | Claude Opus 5.5 (`claude-opus-5-5`) through the official Anthropic Java SDK; the model is configurable |
+| Extensions built, if any | See "Extensions" at the end of this file |
 
 ## Decisions
 
-Copy the block below once per decision.
+### D1. Java 25 with Spring Boot 4.2, not Kotlin
 
-### D1. Title of the decision
+- **When:** session start, before any code
+- **Area:** architecture
+- **Context:** the assigned "close" tier offers Java or Kotlin. Entries are scored on how idiomatic
+  the code is in the chosen stack, so the choice decides what "idiomatic" will be judged against.
+- **Options considered:** Kotlin with Ktor; Kotlin with Spring Boot; Java 25 with Spring Boot.
+- **Choice:** Java 25 (current LTS) with Spring Boot 4.2, built with Maven.
+- **Why:** modern Java covers what this domain needs without a second language's idioms to get
+  wrong: records for values, sealed interfaces with pattern-matching `switch` for outcomes such as
+  "the agent answered / the agent was unavailable", and virtual threads for blocking LLM calls.
+  Spring Boot is the stack's mainstream service framework, so a reviewer can judge the code against
+  well-known conventions. Trade-off: more ceremony than Kotlin, and Boot 4.2 is recent, so a few
+  APIs (Jackson 3, modular starters) had to be checked against the compiler rather than memory.
+- **Agent's role:** the agent made this choice from the dashboard's stack list and the scoring
+  rules; the developer had only asked for a production-grade result. The project skeleton came from
+  Spring Initializr (a public generator), then the agent rewrote the build file.
+- **Commits:** see `git log --grep="Decision: D1"`
+- **Looking back:** filled in at the end of the session.
 
-- **When:** day 1, 2, 3, 4 or 5
-- **Area:** for example architecture, data, testing, tooling, interface, agent setup
-- **Context:** what problem or question you faced
-- **Options considered:** the alternatives you weighed, at least two
-- **Choice:** what you went with
-- **Why:** the reasons, including trade-offs you accepted
-- **Agent's role:** what you asked your coding agent to do here, and where you steered, corrected or overruled it
-- **Commits:** short hashes of the commits tagged `Decision: D1`, filled in as you go
-- **Looking back:** would you decide the same way? What would you change with more time?
+### D2. One service that serves both a REST API and a no-build web UI
 
----
+- **When:** session start
+- **Area:** interface
+- **Context:** any interface is allowed, but all five capabilities must be shown working on screen
+  in a three-minute video, and the judged code is the Java.
+- **Options considered:** API only, demonstrated with curl or Swagger; server-rendered pages
+  (Thymeleaf + htmx) next to the API; a separate React front end; a static HTML/ES-module UI served
+  by the service and talking only to the public API.
+- **Choice:** a versioned REST API (`/api/v1`) with OpenAPI docs, plus a static UI in
+  `src/main/resources/static` that uses nothing but that API.
+- **Why:** the UI makes the demo legible, and because it is only an API client there is one
+  backend surface to test, not two. No Node toolchain means `./mvnw spring-boot:run` is still the
+  whole build. Trade-off: hand-written JavaScript without a framework, kept deliberately small.
+- **Agent's role:** agent's proposal and decision. Server-rendered pages were rejected because they
+  would have duplicated every use case in a second set of controllers.
+- **Commits:** see `git log --grep="Decision: D2"`
+- **Looking back:** filled in at the end of the session.
 
-### Example
+### D3. PostgreSQL with Flyway and hand-written SQL through `JdbcClient`
 
-*Delete this example before you submit.*
+- **When:** session start
+- **Area:** data
+- **Context:** profiles, goals, paths and their history must survive restarts and concurrent edits.
+- **Options considered:** in-memory or H2 storage; JPA/Hibernate; Spring Data JDBC aggregates;
+  `JdbcClient` with explicit SQL.
+- **Choice:** PostgreSQL 18, schema owned by Flyway migrations, repositories written with
+  `JdbcClient`, optimistic locking with a `version` column.
+- **Why:** the model is small (five tables) and the interesting behaviour is in the planner, not in
+  object-relational mapping. Explicit SQL keeps every query visible and avoids surprises such as
+  delete-and-reinsert of child rows, which would have discarded step ids on every save. Check
+  constraints repeat the domain's invariants in the database. Tests run against the real database
+  with Testcontainers. Trade-off: more repository code than a derived-query framework, and Docker is
+  needed to run the service and its integration tests.
+- **Agent's role:** agent's decision. It first leaned towards Spring Data JDBC and dropped it
+  because path steps need stable ids across replans.
+- **Commits:** see `git log --grep="Decision: D3"`
+- **Looking back:** filled in at the end of the session.
 
-### D1. Use one shared formatter config instead of editor defaults
+## Extensions
 
-- **When:** day 1
-- **Area:** tooling
-- **Context:** files written by the agent and by me were formatted differently, which made diffs noisy.
-- **Options considered:** rely on editor defaults; add a formatter with a config file in the repo.
-- **Choice:** a formatter with a config file, run before every commit.
-- **Why:** clean diffs make the agent's changes easier to review. Trade-off: one extra setup step.
-- **Agent's role:** I asked the agent to add the config and reformat the repo, then checked that only whitespace changed.
-- **Commits:** `a1b2c3d`, `e4f5a6b`
-- **Looking back:** same choice. I'd set it up before the first commit next time.
+Filled in as they are built.
 
 ## Anything else
 
-Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
+Filled in at the end of the session: known limitations and what would come next.

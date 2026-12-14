@@ -1,0 +1,66 @@
+spring:
+  application:
+    name: waypoint
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: jdbc:postgresql://localhost:5432/waypoint
+    username: waypoint
+    password: waypoint
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 5000 # milliseconds
+  docker:
+    compose:
+      lifecycle-management: start-only
+  mvc:
+    problemdetails:
+      enabled: true
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          no-cache: true
+
+server:
+  shutdown: graceful
+  forward-headers-strategy: framework
+  compression:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when-authorized
+
+springdoc:
+  swagger-ui:
+    path: /docs
+  api-docs:
+    path: /v3/api-docs
+
+waypoint:
+  agent:
+    # auto: use Claude when credentials are available, otherwise run on the rule-based fallback.
+    # off: never call the LLM.
+    mode: ${WAYPOINT_AGENT_MODE:auto}
+    model: ${WAYPOINT_AGENT_MODEL:claude-opus-5-5}
+    effort: ${WAYPOINT_AGENT_EFFORT:low}
+    max-tokens: 8000
+    # Budget for one agent operation as the caller experiences it, retries included.
+    deadline: ${WAYPOINT_AGENT_DEADLINE:45s}
+    request-timeout: 30s
+    max-retries: 1
+    circuit-breaker:
+      failure-threshold: 3
+      open-duration: 30s
+    fault-injection:
+      # Exposes PUT /api/v1/agent/fault-injection so an LLM outage can be demonstrated on demand.
+      enabled: ${WAYPOINT_AGENT_FAULT_INJECTION_ENABLED:false}

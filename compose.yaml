@@ -1,0 +1,38 @@
+# `./mvnw spring-boot:run` starts only `postgres` (Spring Boot's Docker Compose support).
+# `docker compose --profile app up --build` runs the packaged service next to it.
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: waypoint
+      POSTGRES_USER: waypoint
+      POSTGRES_PASSWORD: waypoint # local development only
+    ports:
+      - "5432"
+    volumes:
+      - waypoint-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U waypoint -d waypoint"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    profiles: ["app"]
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/waypoint
+      SPRING_DATASOURCE_USERNAME: waypoint
+      SPRING_DATASOURCE_PASSWORD: waypoint
+      # Passed through from your shell; the service runs on its rule-based fallback without it.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      WAYPOINT_AGENT_MODEL: ${WAYPOINT_AGENT_MODEL:-claude-opus-5-5}
+      WAYPOINT_AGENT_FAULT_INJECTION_ENABLED: ${WAYPOINT_AGENT_FAULT_INJECTION_ENABLED:-false}
+    ports:
+      - "8080:8080"
+
+volumes:
+  waypoint-data:
