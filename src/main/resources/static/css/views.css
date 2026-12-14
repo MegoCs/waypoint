@@ -181,6 +181,11 @@
 
 /* Goal */
 
+.goal h1,
+.goal-description {
+  overflow-wrap: anywhere;
+}
+
 .goal-description {
   display: -webkit-box;
   max-width: 75ch;
@@ -635,6 +640,12 @@ button.step-title {
 
 .revision li + li {
   margin-top: 0.5rem;
+}
+
+/* Reasons quote goals, which may hold a word longer than the line. */
+.revision li > div {
+  max-width: 75ch;
+  overflow-wrap: anywhere;
 }
 
 .revision time {

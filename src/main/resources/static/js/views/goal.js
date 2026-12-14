@@ -27,8 +27,15 @@ export function mountGoal(container, store, actions) {
   const cancel = button('Keep the current goal', () => edit(false), { kind: 'quiet' });
   const form = goalForm(setGoal);
   const templates = h('div', { class: 'templates' });
+  const consequence = h(
+    'p',
+    { class: 'muted' },
+    'A different goal starts from its own requirements. Setting the same goal again, unchanged, ' +
+      'works them out anew but keeps the ones you set or removed yourself.',
+  );
   editor.append(
     h('div', { class: 'section-head' }, h('h2', {}, 'What do you want to be able to do?'), cancel),
+    consequence,
     h('div', { class: 'goal-choices' }, form.element, templates),
   );
 
@@ -37,6 +44,7 @@ export function mountGoal(container, store, actions) {
     editor.hidden = !open;
     summary.hidden = open;
     cancel.hidden = goal === null;
+    consequence.hidden = goal === null;
     if (open) form.fill(goal);
   }
 
@@ -83,6 +91,7 @@ const goalSummary = ({ kind, title, description, analysis }, onchange) => [
 
 function goalNotice({ kind, title, description, analysis }, agent, setGoal) {
   const fallback = analysis.source === 'RULES';
+  const canRetry = fallback && agent?.state !== 'OFF';
   return h(
     'div',
     { class: fallback ? 'notice notice-fallback' : 'notice' },
@@ -92,9 +101,9 @@ function goalNotice({ kind, title, description, analysis }, agent, setGoal) {
       h('strong', {}, fallback ? 'Rules answered instead of the AI' : 'About the AI’s answer'),
       ' ',
       analysis.notice,
+      canRetry && ' Asking again keeps the requirements you set or removed yourself.',
     ),
-    fallback &&
-      agent?.state !== 'OFF' &&
+    canRetry &&
       actionButton('Ask the AI again', () => setGoal({ kind, title, description }), {
         focusKey: 'retry-goal',
       }),
