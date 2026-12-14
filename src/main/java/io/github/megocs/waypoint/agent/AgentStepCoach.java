@@ -151,7 +151,8 @@ class AgentStepCoach implements StepCoach {
     boolean transferIsBacked =
         proposed.transferFromSkillIds() != null
             && !proposed.transferFromSkillIds().isEmpty()
-            && knownSkillIds.containsAll(proposed.transferFromSkillIds());
+            && proposed.transferFromSkillIds().stream()
+                .allMatch(id -> id != null && knownSkillIds.contains(id));
     String transferNote = clean(proposed.transferNote());
     int reduction = transferIsBacked ? proposed.effortReductionPercent() : 0;
 
