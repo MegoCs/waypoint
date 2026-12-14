@@ -68,7 +68,11 @@ public final class LearningPath {
     List<PathStep> finished =
         steps.stream().filter(step -> step.isDone() && !wanted.contains(step.key())).toList();
     List<StepKey> removed =
-        pendingByKey.keySet().stream().filter(key -> !wanted.contains(key)).toList();
+        steps.stream()
+            .filter(PathStep::isPending)
+            .map(PathStep::key)
+            .filter(key -> !wanted.contains(key))
+            .toList();
     List<StepKey> added =
         drafts.stream().map(StepDraft::key).filter(key -> !pendingByKey.containsKey(key)).toList();
 
