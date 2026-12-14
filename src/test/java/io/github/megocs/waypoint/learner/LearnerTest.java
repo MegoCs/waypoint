@@ -157,6 +157,18 @@ class LearnerTest {
   }
 
   @Test
+  void aFoundationThatIsTooLowIsRaised() {
+    var weak = new Requirement(JAVA, BEGINNER, RequirementOrigin.PREREQUISITE, "For Spring Boot");
+    var strong = new Requirement(JAVA, INTERMEDIATE, RequirementOrigin.PREREQUISITE, "For more");
+    learner.pursue(GOAL, ANALYSIS, List.of(weak));
+
+    learner.requireFoundations(List.of(strong));
+    learner.requireFoundations(List.of(weak));
+
+    assertThat(learner.requirements()).containsExactly(strong);
+  }
+
+  @Test
   void waivingARequirementTellsWhetherThereWasOne() {
     learner.pursue(GOAL, ANALYSIS, List.of(requirement(JAVA, BEGINNER)));
 
