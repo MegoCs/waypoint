@@ -17,10 +17,29 @@ Errors are RFC 9457 problem details (`application/problem+json`):
 | Status | When |
 |---|---|
 | 400 | malformed JSON, failed validation, unknown template id, a domain rule rejected the input |
+| 401 | a learner's data was requested without a bearer credential (see Access) |
+| 403 | the access key is not this learner's key |
 | 404 | unknown learner, skill, step, or the learner has no path yet |
 | 409 | the learner has no goal yet (gap, requirements, path need one); concurrent modification |
 
 Levels: `BEGINNER`, `INTERMEDIATE`, `ADVANCED`, `EXPERT` (`NONE` appears only as a current level).
+
+## Access
+
+A learner's data belongs to whoever holds that learner's access key. `POST /learners` returns the
+key once, in `accessKey`; the service keeps only a SHA-256 hash of it and can never show it again.
+Every other request whose path starts with `/learners/{id}` must send
+`Authorization: Bearer <accessKey>`.
+
+- No `Authorization` header, or one that is not a bearer credential: 401 with
+  `WWW-Authenticate: Bearer`.
+- A bearer credential for a learner that does not exist: 404.
+- A bearer credential that is not this learner's key: 403.
+
+The key is `wp_` followed by 43 URL-safe characters (256 random bits). It is never logged and never
+appears in a URL. Reference data, `/agent`, `/agent/fault-injection`, the docs and the actuator
+endpoints need no key. There is no endpoint that lists learners. A learner created before access
+keys existed has no key and cannot be opened.
 
 ## Reference data
 
@@ -60,8 +79,7 @@ LLM was unavailable and the fallback answered. `skills` is sorted by skill name.
 
 | Method and path | Body | Result |
 |---|---|---|
-| `POST /learners` | `{ "displayName", "weeklyHours", "skills": [ { "skillId", "level", "yearsOfExperience" } ] }` (`skills` optional) | 201, `Location` header, `LearnerView` |
-| `GET /learners` | | 200 `[ { "id", "displayName", "goalTitle", "createdAt" } ]` (`goalTitle` nullable) |
+| `POST /learners` | `{ "displayName", "weeklyHours", "skills": [ { "skillId", "level", "yearsOfExperience" } ] }` (`skills` optional) | 201, `Location` header, `{ "accessKey": "wp_…", "learner": LearnerView }`; needs no key |
 | `GET /learners/{id}` | | 200 `LearnerView` |
 | `PUT /learners/{id}` | `{ "displayName", "weeklyHours" }` | 200 `LearnerView` |
 | `DELETE /learners/{id}` | | 204 |
@@ -75,6 +93,11 @@ A goal body must have either `templateId` or both `kind` and `title`.
 
 Setting a free-text goal calls the LLM and may take several seconds. It always succeeds: when the
 LLM is unavailable the rule-based interpreter answers and `analysis.notice` says so.
+
+Setting the same goal again (same kind, title and description, or the same template) is a retry of
+its interpretation, not a new direction: requirements the learner set by hand in the gap are kept,
+and skills the learner removed from the gap stay removed. A different goal starts from its own
+requirements only.
 
 ## Gap (capability: gap analysis)
 
@@ -150,13 +173,19 @@ steps and `null` for finished ones; `completedAt` is the reverse. `guidance.sour
 
 | Method and path | Result |
 |---|---|
-| `POST /learners/{id}/path` | 200 `PathView`. Creates the path or replans it, then asks the LLM coach to tailor the next steps. 409 without a goal |
+| `POST /learners/{id}/path` | 200 `PathView`. Creates the path or replans it, then asks the LLM coach to tailor the next steps. With the query parameter `tailor=false` the coach is not asked and the answer is immediate; call `/path/tailoring` afterwards. 409 without a goal |
 | `GET /learners/{id}/path` | 200 `PathView`; 404 when no path has been generated |
 | `POST /learners/{id}/path/steps/{stepId}/completion` | 200 `PathView`. Marks the step done (idempotent), raises the learner's skill level and replans |
-| `POST /learners/{id}/path/tailoring` | 200 `PathView`. Asks the LLM coach to tailor the next pending steps that still have standard guidance; the way to retry after an LLM failure |
+| `POST /learners/{id}/path/tailoring` | 200 `PathView`. Asks the LLM coach to tailor the next pending steps that still have standard guidance, at most 8 per request; also the way to retry after an LLM failure |
 
 The path follows the profile: changing skills, the goal or the gap's requirements replans an
 existing path in the same request, and `changes` records what was added or removed and why.
+
+Tailored guidance is advice for one goal and one profile. When the goal is replaced by a different
+one, or a skill is removed from the profile or its level is lowered, the advice can no longer be
+trusted: pending tailored steps go back to standard guidance and the planner's estimate, a change of
+hours is recorded as `EFFORT_ADJUSTED` with the reason, and the steps can be tailored again. Adding
+a skill or raising a level keeps the advice.
 
 ## Agent (capability: agent feature)
 

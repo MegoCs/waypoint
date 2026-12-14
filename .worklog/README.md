@@ -25,15 +25,13 @@ and the "Looking back" lines were written at the end.
 
 - **When:** session start, before any code
 - **Area:** architecture
-- **Context:** the "close" tier offers Java or Kotlin, and entries are scored on how idiomatic the
-  code is in the chosen stack.
+- **Context:** the "close" tier offers Java or Kotlin; entries are scored on idiomatic code.
 - **Options considered:** Kotlin with Ktor; Kotlin with Spring Boot; Java 25 with Spring Boot.
 - **Choice:** Java 25 (current LTS) with Spring Boot 4.2, built with Maven.
 - **Why:** modern Java covers this domain without a second language's idioms to get wrong: records
   for values, sealed interfaces with pattern-matching `switch` for outcomes such as "the agent
   answered / was unavailable", virtual threads for blocking LLM calls. Spring Boot is the stack's
-  mainstream framework, so the code can be judged against well-known conventions. Trade-off: more
-  ceremony than Kotlin.
+  mainstream framework, so reviewers know its conventions. Trade-off: more ceremony than Kotlin.
 - **Agent's role:** agent's choice; the developer asked only for a production-grade result.
 - **Commits:** `3d8abfc`
 - **Looking back:** same choice. Boot 4.2 is recent (Jackson 3, modular starters), so several APIs
@@ -43,21 +41,16 @@ and the "Looking back" lines were written at the end.
 
 - **When:** session start
 - **Area:** interface
-- **Context:** any interface is allowed, but all five capabilities must be shown on screen in three
-  minutes, and the judged code is the Java.
+- **Context:** any interface is allowed, but five capabilities must fit a three-minute video.
 - **Options considered:** API only, shown with curl or Swagger; server-rendered pages next to the
   API; a separate React front end; a static ES-module UI that talks only to the public API.
-- **Choice:** a versioned REST API (`/api/v1`) with OpenAPI docs, plus a static UI in
-  `src/main/resources/static` that uses nothing but that API.
+- **Choice:** a versioned REST API with OpenAPI docs, plus a static UI that uses only that API.
 - **Why:** the UI makes the demo legible, and as a plain API client it adds no second backend
-  surface to test. No Node toolchain: `./mvnw spring-boot:run` is the whole build. Trade-off:
-  hand-written JavaScript without a framework.
-- **Agent's role:** agent's decision. Server-rendered pages were rejected because they would have
-  duplicated every use case in a second set of controllers.
+  surface to test. No Node toolchain. Trade-off: hand-written JavaScript without a framework.
+- **Agent's role:** agent's decision. Server-rendered pages would have duplicated every use case.
 - **Commits:** `df1dad0` (contract), `d58da76` (controllers), `29ae7fe`..`6d97c07` (UI), 32 in all
 - **Looking back:** same choice. Writing `docs/api-contract.md` first let API and UI be built at
-  the same time. I would add an explicit "fallback was used" flag to responses: the UI now infers
-  it from a notice being present.
+  the same time. The UI infers "fallback was used" from a notice; a flag would be cleaner.
 
 ### D3. PostgreSQL with Flyway and hand-written SQL through `JdbcClient`
 
@@ -73,9 +66,8 @@ and the "Looking back" lines were written at the end.
 - **Agent's role:** agent's decision. It first leaned towards Spring Data JDBC and dropped it
   because path steps need stable ids across replans.
 - **Commits:** `3d8abfc`, `2ea20e2`, `a4b40b6`, `24227f1`, `92128c2`
-- **Looking back:** same choice, and it paid off: concurrency tests found a lost update (children
-  read before the versioned row, `cedda87`) and a lock-order deadlock (`5bf8ca1`); both were
-  visible and fixable because the SQL is explicit.
+- **Looking back:** same choice. Explicit SQL made a lost update (`cedda87`) and a lock-order
+  deadlock (`5bf8ca1`), both found by concurrency tests, visible and fixable.
 
 ### D4. The graph's parent link means "builds on", and it works in both directions
 
@@ -107,11 +99,10 @@ and the "Looking back" lines were written at the end.
   one path, reconciled with a fresh plan, with every difference appended to a history table.
 - **Choice:** one path per learner. `PathPlanner` is a pure function to ordered steps (one per
   skill level, topological order with a fixed tie-break). `LearningPath.replan` keeps finished
-  steps, keeps ids of steps still wanted and their tailoring unless the goal itself was replaced,
+  steps, keeps ids of steps still wanted and their tailoring unless a change made the advice stale,
   and records each change with its reason. Profile changes replan through a `LearnerChanged` event.
-- **Why:** the learner can see why the path changed, progress is never lost, and the same input
-  gives the same plan, which keeps the LLM out of the critical path. Trade-off: old revisions
-  cannot be viewed whole, only as changes.
+- **Why:** the learner sees why the path changed, progress is never lost, and the same input
+  gives the same plan. Trade-off: old revisions can only be seen as changes.
 - **Agent's role:** agent's design, including that finishing a step raises the profile level.
 - **Commits:** `a4b40b6`, `b9ed4cb`, `36d772c`, `bad740f`, `5bf8ca1`, `84b7c58`, `c0381b9`
 - **Looking back:** same choice. "Deterministic" was not quite true at first: removals were
@@ -129,8 +120,7 @@ and the "Looking back" lines were written at the end.
   skills with levels and reasons; the step coach tailors steps and proposes a time saving from
   knowledge the graph lacks. Unknown skills are dropped, a saving must name skills the learner
   has and is capped at 50 percent, unusable text is rejected per step. With no usable answer,
-  rules or standard guidance answer and the response says so; everything stored is marked `AGENT`
-  or `RULES`.
+  rules or standard guidance answer and the response says so; stored results carry their source.
 - **Why:** the LLM does work rules cannot, but cannot corrupt state, and its absence degrades the
   experience instead of breaking it. Trade-off: less "agentic"; no follow-up questions.
 - **Agent's role:** agent's design, following the Claude API guidance bundled with the coding
@@ -165,26 +155,36 @@ and the "Looking back" lines were written at the end.
 - **Area:** agent setup
 - **Context:** the rest (REST tests, UI, test suites, delivery) was large but separable, and the
   developer asked for parallel work on Claude Opus 5.5 to save time and lead-model tokens.
-- **Options considered:** continue in one session; fan out at once; first fix the shared
-  interfaces in writing, then fan out.
+- **Options considered:** one session; fan out at once; agree interfaces in writing first.
 - **Choice:** the lead wrote `CLAUDE.md` and `docs/api-contract.md`, committed the core, then
   started five Opus sessions in separate git worktrees with disjoint files, sent each a second
   round of fixes for what it had found, and merged every branch with a merge commit.
 - **Why:** the contract lets API and UI be built at once; disjoint files keep merges trivial;
   merge commits keep the history unrewritten. Trade-off: a session sees only its brief.
 - **Agent's role:** the developer asked for parallel sub-sessions and corrected the lead when it
-  first used invisible background agents; the lead chose the split, wrote the briefs, reviewed
-  the reports, merged and re-verified.
+  first used invisible background agents; the lead chose the split, wrote the briefs and merged.
 - **Commits:** `df1dad0`, `d82499e`, and the eleven merge commits from `a361da6` to `d89269a`
 - **Looking back:** worth it: 877 tests and about twenty production fixes arrived in parallel.
-  Not free: the lead and the REST session both wrote controllers (merge `2bb35af` keeps one), two
-  sessions fixed the same race differently, and one timing-dependent test only failed on the
-  merged tree. Next time: one owner per service class, stated up front.
+  Not free: controllers were written twice (merge `2bb35af` keeps one), two sessions fixed one
+  race differently, and a flaky test only failed on the merged tree. Next time: one owner per class.
+
+### D9. A secret access key per learner instead of accounts
+
+- **When:** after the first public push and the live test
+- **Area:** security
+- **Context:** any caller could read or change any learner, and one endpoint listed them all.
+- **Options considered:** leave it open; accounts with passwords; an identity provider; a key.
+- **Choice:** creating a learner returns a random access key once. The service stores its hash and
+  every request for that learner must send the key. The listing is gone; the UI remembers its own.
+- **Why:** closes the hole without storing passwords or adding a sign-in the brief does not ask
+  for. Trade-off: a lost key is a lost profile; no sharing, no recovery.
+- **Agent's role:** the developer asked that no known gap be left; the agent chose the design.
+- **Commits:** `git log --grep="Decision: D9"` until filled in after the merge
+- **Looking back:** written after the merge.
 
 ## Extensions
 
-- **Failure drills:** an endpoint simulates an LLM outage or timeout; the page shows the agent as
-  online, degraded or off, and the circuit breaker recovers by itself.
+- **Failure drills:** an endpoint simulates an LLM outage or timeout; the page shows the state.
 - **Goal templates:** sixteen ready-made goals that need no LLM.
 - **Transfer-aware estimates:** related skills and validated LLM savings shorten steps.
 - **Operations:** container image, compose, JSON logs, health probes, Prometheus metrics, CI.
