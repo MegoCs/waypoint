@@ -44,6 +44,11 @@ class JdbcLearnerRepository implements LearnerRepository {
     return find(SELECT_LEARNER, id);
   }
 
+  @Override
+  public Optional<Learner> findByIdForUpdate(UUID id) {
+    return find(SELECT_LEARNER + " for update", id);
+  }
+
   /**
    * Reads the learner's row, and with it the version, before the rows that belong to it. Each
    * statement sees the latest commit, so in the other order a change committed in between would
