@@ -16,6 +16,7 @@ import com.anthropic.models.beta.messages.BetaStopReason;
 import com.anthropic.models.beta.messages.MessageCreateParams;
 import com.anthropic.models.beta.messages.StructuredMessage;
 import com.anthropic.models.beta.messages.StructuredMessageCreateParams;
+import com.anthropic.models.beta.messages.StructuredOutputConfig;
 import java.io.InterruptedIOException;
 import java.net.SocketTimeoutException;
 import org.slf4j.Logger;
@@ -46,7 +47,8 @@ final class AnthropicLlmClient implements LlmClient {
         MessageCreateParams.builder()
             .model(properties.model())
             .maxTokens(properties.maxTokens())
-            .outputConfig(responseType, effort())
+            .outputConfig(
+                StructuredOutputConfig.<T>builder().format(responseType).effort(effort()).build())
             .system(prompt.system())
             .addUserMessage(prompt.user());
     if (properties.refusalFallbacks()) {
