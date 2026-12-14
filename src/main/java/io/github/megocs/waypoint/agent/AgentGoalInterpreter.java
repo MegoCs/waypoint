@@ -33,6 +33,7 @@ class AgentGoalInterpreter implements GoalInterpreter {
 
   static final String OPERATION = "interpret-goal";
   static final int MAX_SKILLS = 15;
+  static final int MAX_SUMMARY_LENGTH = 400;
 
   private final AgentGateway agent;
   private final RuleBasedGoalInterpreter fallback;
@@ -117,7 +118,7 @@ class AgentGoalInterpreter implements GoalInterpreter {
           .withNotice(
               "The AI's answer contained no skills from the skill graph, so the requirements below come from rule-based matching instead.");
     }
-    String proposedSummary = LlmText.tidy(draft.summary());
+    String proposedSummary = LlmText.tidy(draft.summary(), MAX_SUMMARY_LENGTH);
     String summary =
         proposedSummary.isEmpty()
             ? "This goal takes %d skills.".formatted(accepted.size())

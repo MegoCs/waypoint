@@ -167,10 +167,7 @@ class AgentStepCoach implements StepCoach {
   }
 
   private static String clean(@Nullable String text) {
-    String tidy = LlmText.tidy(text);
-    return tidy.length() <= MAX_TEXT_LENGTH
-        ? tidy
-        : tidy.substring(0, MAX_TEXT_LENGTH - 1).stripTrailing() + "…";
+    return LlmText.tidy(text, MAX_TEXT_LENGTH);
   }
 
   private String userPrompt(Learner learner, List<PathStep> steps) {
