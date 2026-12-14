@@ -1,0 +1,179 @@
+// Capability 1, skill profile: who the learner is and what they already know.
+
+import {
+  actionButton,
+  button,
+  field,
+  levelSelect,
+  removeButton,
+  showFieldErrors,
+  submitButton,
+} from '../components.js';
+import { h, replace } from '../dom.js';
+import { createSkillPicker } from '../skill-picker.js';
+import { watch } from '../store.js';
+import { profileForm } from './learners.js';
+
+export function mountProfile(container, store, actions) {
+  const header = h('div', { class: 'section-head' });
+  const editor = h('div', { class: 'profile-editor', hidden: true });
+  const skills = h('div', {});
+  container.append(header, editor, h('h3', {}, 'Skills'), addSkillForm(store, actions), skills);
+
+  const { form, reset } = profileForm({
+    submitLabel: 'Save',
+    onsubmit: async (profile) => {
+      const failure = await actions.updateLearner(profile);
+      if (!failure) edit(false);
+      return failure;
+    },
+  });
+  form.querySelector('.form-actions').append(button('Cancel', () => edit(false), { kind: 'quiet' }));
+  const deletion = h('div', { class: 'deletion' });
+  editor.append(form, deletion);
+
+  function edit(open) {
+    editor.hidden = !open;
+    header.hidden = open;
+    if (open) {
+      reset(store.state.learner);
+      askToDelete(false);
+      form.elements.displayName.focus();
+    } else {
+      header.querySelector('button').focus();
+    }
+  }
+
+  /** Deleting cannot be undone, so it takes a second, explicit click. */
+  function askToDelete(asking) {
+    if (!asking) {
+      replace(
+        deletion,
+        button('Delete this learner…', () => askToDelete(true), { kind: 'quiet' }),
+      );
+      return;
+    }
+    const keep = button('Keep', () => askToDelete(false));
+    replace(
+      deletion,
+      h('p', {}, `Delete ${store.state.learner.displayName} with their goal, path and history?`),
+      h(
+        'div',
+        { class: 'form-actions' },
+        actionButton('Delete', actions.deleteLearner, { kind: 'danger' }),
+        keep,
+      ),
+    );
+    keep.focus();
+  }
+
+  let shownId = null;
+  watch(store, ['learner'], ({ learner }) => {
+    if (!learner) return;
+    replace(
+      header,
+      h(
+        'div',
+        {},
+        h('h2', { id: 'profile-heading' }, learner.displayName),
+        h('p', { class: 'muted' }, `${learner.weeklyHours} h of study a week`),
+      ),
+      button('Edit', () => edit(true), { kind: 'quiet', focusKey: 'edit-profile' }),
+    );
+    replace(
+      skills,
+      learner.skills.length === 0
+        ? h('p', { class: 'muted' }, 'None yet. Add what you already know, so the path can skip it.')
+        : h(
+            'ul',
+            { class: 'skill-list' },
+            learner.skills.map((skill) => skillRow(skill, actions)),
+          ),
+    );
+    if (learner.id !== shownId) {
+      shownId = learner.id;
+      editor.hidden = true;
+      header.hidden = false;
+    }
+  });
+}
+
+function skillRow(skill, actions) {
+  const { skillId, skillName } = skill;
+  const level = levelSelect(skill.level, {
+    'aria-label': `${skillName}: level`,
+    dataset: { action: '', focusKey: `skill-level-${skillId}` },
+    onchange: save,
+  });
+  const years = h('input', {
+    type: 'number',
+    min: 0,
+    max: 60,
+    step: 'any',
+    required: true,
+    value: skill.yearsOfExperience,
+    'aria-label': `${skillName}: years of experience`,
+    dataset: { action: '', focusKey: `skill-years-${skillId}` },
+    onchange: save,
+  });
+
+  function save() {
+    if (years.reportValidity()) {
+      actions.rateSkill(skillId, { level: level.value, yearsOfExperience: years.valueAsNumber });
+    }
+  }
+
+  return h(
+    'li',
+    { class: 'skill-row' },
+    h('span', { class: 'skill-name' }, skillName),
+    level,
+    h('span', { class: 'years' }, years, h('span', { 'aria-hidden': 'true' }, 'y')),
+    removeButton(
+      `Remove ${skillName} from the profile`,
+      () => actions.forgetSkill(skillId),
+      `skill-remove-${skillId}`,
+    ),
+  );
+}
+
+function addSkillForm(store, actions) {
+  const picker = createSkillPicker({
+    graph: () => store.state.skills,
+    taken: () => store.state.learner?.skills.map(({ skillId }) => skillId) ?? [],
+  });
+  const level = levelSelect('INTERMEDIATE', { name: 'level' });
+  const years = h('input', {
+    name: 'yearsOfExperience',
+    type: 'number',
+    min: 0,
+    max: 60,
+    step: 'any',
+    placeholder: '0',
+  });
+  const form = h(
+    'form',
+    {
+      class: 'add-skill',
+      onsubmit: async (event) => {
+        event.preventDefault();
+        const skill = picker.selected();
+        if (!skill) return;
+        const failure = await actions.rateSkill(skill.id, {
+          level: level.value,
+          yearsOfExperience: years.valueAsNumber || 0,
+        });
+        showFieldErrors(form, failure);
+        if (failure) return;
+        picker.clear();
+        years.value = '';
+        picker.input.focus();
+      },
+    },
+    field('Add a skill', picker.input),
+    field('Level', level),
+    field('Years', years),
+    submitButton('Add', 'secondary'),
+  );
+  return form;
+}
