@@ -7,6 +7,7 @@ import io.github.megocs.waypoint.path.PathNotFoundException;
 import io.github.megocs.waypoint.path.StepNotFoundException;
 import io.github.megocs.waypoint.skill.UnknownSkillException;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -24,6 +25,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.exc.MismatchedInputException;
+import tools.jackson.databind.exc.ValueInstantiationException;
 
 /**
  * Turns every failure into an RFC 9457 problem detail. Spring's own web exceptions are handled by
@@ -94,13 +98,22 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                         new FieldViolation(
                             error.getObjectName(), message(error.getDefaultMessage()))))
             .toList();
+    return handleExceptionInternal(ex, invalidFields(violations), headers, status, request);
+  }
+
+  private static ProblemDetail invalidFields(List<FieldViolation> violations) {
     ProblemDetail problem =
         ProblemDetail.forStatusAndDetail(
             HttpStatus.BAD_REQUEST, "The request is not valid. See errors for the fields to fix.");
     problem.setProperty("errors", violations);
-    return handleExceptionInternal(ex, problem, headers, status, request);
+    return problem;
   }
 
+  /**
+   * A value of the wrong type, such as an unknown enum constant, fails while the body is read and
+   * so never reaches validation. To the caller it is the same kind of mistake, hence the same
+   * shape.
+   */
   @Override
   protected @Nullable ResponseEntity<Object> handleHttpMessageNotReadable(
       HttpMessageNotReadableException ex,
@@ -108,10 +121,29 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
       HttpStatusCode status,
       WebRequest request) {
     ProblemDetail problem =
-        ProblemDetail.forStatusAndDetail(
-            HttpStatus.BAD_REQUEST,
-            "The request body is missing, is not valid JSON, or has a value of the wrong type.");
+        switch (ex.getCause()) {
+          case MismatchedInputException mismatch when !mismatch.getPath().isEmpty() ->
+              invalidFields(
+                  List.of(new FieldViolation(fieldPath(mismatch), "is not an accepted value")));
+          case ValueInstantiationException rejected
+              when rejected.getCause() instanceof IllegalArgumentException reason ->
+              rejectedByDomain(reason);
+          case null, default ->
+              ProblemDetail.forStatusAndDetail(
+                  status, "The request body is missing or is not the JSON this endpoint expects.");
+        };
     return handleExceptionInternal(ex, problem, headers, status, request);
+  }
+
+  /** The path of a field as Bean Validation writes it, such as {@code skills[0].level}. */
+  private static String fieldPath(JacksonException ex) {
+    return ex.getPath().stream()
+        .map(reference ->
+            reference.getPropertyName() == null
+                ? "[%d]".formatted(reference.getIndex())
+                : "." + reference.getPropertyName())
+        .collect(Collectors.joining())
+        .replaceFirst("^\\.", "");
   }
 
   private static String message(@Nullable String defaultMessage) {

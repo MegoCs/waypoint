@@ -42,7 +42,7 @@ class GoalTemplateController {
 
   @GetMapping
   @Operation(summary = "Ready-made goals that can be applied without an LLM")
-  List<TemplateView> list() {
+  List<TemplateView> listGoalTemplates() {
     return templates;
   }
 }

@@ -19,7 +19,7 @@ class AgentController {
 
   @GetMapping
   @Operation(summary = "Whether the agent features can currently use the LLM")
-  AgentStatus status() {
+  AgentStatus getAgentStatus() {
     return agent.status();
   }
 }

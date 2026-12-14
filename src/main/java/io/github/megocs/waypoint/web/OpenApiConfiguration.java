@@ -2,6 +2,7 @@ package io.github.megocs.waypoint.web;
 
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -10,12 +11,15 @@ import org.springframework.context.annotation.Configuration;
 class OpenApiConfiguration {
 
   @Bean
-  OpenAPI waypointOpenApi(BuildProperties build) {
+  OpenAPI waypointOpenApi(ObjectProvider<BuildProperties> build) {
+    // Only Maven writes the build information; a start from an IDE has to do without it.
+    String version =
+        build.stream().map(BuildProperties::getVersion).findFirst().orElse("development");
     return new OpenAPI()
         .info(
             new Info()
                 .title("Waypoint API")
-                .version(build.getVersion())
+                .version(version)
                 .description(
                     """
                     Turns a developer's skills and a goal into a learning path: skill profile, gap \

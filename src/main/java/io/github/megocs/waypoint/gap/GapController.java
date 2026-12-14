@@ -5,6 +5,7 @@ import io.github.megocs.waypoint.goal.RequirementOrigin;
 import io.github.megocs.waypoint.learner.GoalRequiredException;
 import io.github.megocs.waypoint.learner.Learner;
 import io.github.megocs.waypoint.learner.LearnerService;
+import io.github.megocs.waypoint.skill.LearnableLevel;
 import io.github.megocs.waypoint.skill.Proficiency;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -34,7 +35,7 @@ class GapController {
     this.analyzer = analyzer;
   }
 
-  record RequireSkillRequest(@NotNull Proficiency targetLevel) {}
+  record RequireSkillRequest(@NotNull @LearnableLevel Proficiency targetLevel) {}
 
   record GapView(String goalTitle, Summary summary, List<Item> items) {
 
@@ -82,7 +83,7 @@ class GapController {
 
   @GetMapping
   @Operation(summary = "The gap between the learner's skills and their goal, open gaps first")
-  GapView get(@PathVariable UUID learnerId) {
+  GapView getGap(@PathVariable UUID learnerId) {
     return view(learners.get(learnerId));
   }
 

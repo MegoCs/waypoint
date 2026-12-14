@@ -28,7 +28,7 @@ class SkillController {
 
   @GetMapping
   @Operation(summary = "The skill graph, sorted by name")
-  List<SkillView> list() {
+  List<SkillView> listSkills() {
     return skills;
   }
 }
