@@ -124,7 +124,7 @@ public class AgentGateway {
     finish(timing, operation, kind.name().toLowerCase());
     lastFailure.set(new AgentStatus.Failure(operation, kind.description(), Instant.now(clock)));
     log.warn("Agent call '{}' failed ({}): {}", operation, kind, failure.getMessage());
-    return new AgentResult.Unavailable<>(kind.description(), kind.isOutage());
+    return new AgentResult.Unavailable<>(kind.description(), kind.isRetryable());
   }
 
   private void finish(Timer.Sample timing, String operation, String outcome) {
