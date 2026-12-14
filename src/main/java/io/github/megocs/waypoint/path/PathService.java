@@ -30,7 +30,8 @@ public class PathService {
   /** Steps tailored per request; keeps one LLM call small enough to be quick and reviewable. */
   static final int TAILORING_BATCH_SIZE = 8;
 
-  private static final int RECENT_CHANGES = 20;
+  /** Changes per report; switching between two goal templates alone can record some 35. */
+  private static final int RECENT_CHANGES = 50;
 
   private final PathRepository paths;
   private final LearnerRepository learners;
