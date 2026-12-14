@@ -202,17 +202,17 @@ flowchart LR
 ./mvnw verify
 ```
 
-This runs all 877 tests, checks the formatting and writes a coverage report to `target/site/jacoco`. CI
+This runs all 881 tests, checks the formatting and writes a coverage report to `target/site/jacoco`. CI
 does the same on every pull request and also builds the container image. Integration tests run against a
 real PostgreSQL through Testcontainers, so Docker has to be running. `./mvnw spotless:apply` fixes
 formatting.
 
 | Tests in | Count | What they cover |
 |---|---|---|
-| `path` | 316 | Planning order, replanning, progress, the path's SQL |
+| `path` | 318 | Planning order, replanning, progress, the path's SQL |
 | `agent` | 139 | Every kind of LLM failure, validation of answers, circuit breaker, deadline |
 | `goal` | 145 | Rule-based interpretation, templates, foundations |
-| `service` | 97 | Use cases against PostgreSQL: fallbacks, concurrent changes, no LLM call inside a transaction |
+| `service` | 99 | Use cases against PostgreSQL: fallbacks, concurrent changes, no LLM call inside a transaction |
 | `web` | 76 | The HTTP API: the whole journey, validation, error responses |
 | `gap`, `learner`, `skill` | 103 | Gap analysis, estimates, the learner profile and its SQL, the skill graph |
 | Application start | 1 | The context starts and the migrations apply |
@@ -220,9 +220,12 @@ formatting.
 No test calls Claude and none needs a credential. Most replace the LLM client with a fake; the tests of
 the real client run the Anthropic SDK against a local stub server.
 
-**Not verified:** this repository has not been run against the live Claude API. That the failure handling
-works is tested. How good Claude's interpretations and step guidance are, how long they take, and whether
-refusal fallbacks behave as documented is not.
+**Checked against the live Claude API** (`claude-opus-5-5`, effort `low`), by hand, on 14 Dec 2026:
+interpreting a free-text goal took 5 to 7 seconds and generating a path with eight tailored steps took 19 to
+24 seconds. A real rejection from the API (an account without credit), a simulated outage, a simulated
+timeout and the recovery after the circuit breaker's pause all ended in the rule-based answer with a notice.
+**Not verified:** refusal fallbacks, because no request was refused, and answer quality beyond reading a
+handful of results. The automated tests never call the real API.
 
 ## Finding your way around
 

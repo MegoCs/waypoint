@@ -8,10 +8,10 @@ C# developer who wants to become a Java backend engineer. There are two variants
 - **Variant B, without a credential (2:25).** The page shows **AI off** and everything runs on rules. It
   shows the capabilities and the fallback, but not what the AI adds.
 
-> **Not rehearsed against Claude.** Both variants were clicked through in the real UI. Variant A used a
-> local stub that returned canned answers in place of Claude. Steps marked **[live Claude]** show
-> something Claude decides or writes, so their content and waiting time are unknown until you rehearse
-> with a credential.
+> **Rehearse variant A once before recording.** Both variants were clicked through in the real UI, variant
+> A against a local stub that returned canned answers. Against the live API, setting a goal took 5 to 7
+> seconds and generating the path 19 to 24 seconds, so the path step needs most of its 30 seconds. Steps
+> marked **[live Claude]** show something Claude decides or writes; their content differs from run to run.
 
 ## Before recording
 

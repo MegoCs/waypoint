@@ -113,7 +113,7 @@ and the "Looking back" lines were written at the end.
   gives the same plan, which keeps the LLM out of the critical path. Trade-off: old revisions
   cannot be viewed whole, only as changes.
 - **Agent's role:** agent's design, including that finishing a step raises the profile level.
-- **Commits:** `a4b40b6`, `b9ed4cb`, `36d772c`, `bad740f`, `5bf8ca1`, `84b7c58`
+- **Commits:** `a4b40b6`, `b9ed4cb`, `36d772c`, `bad740f`, `5bf8ca1`, `84b7c58`, `c0381b9`
 - **Looking back:** same choice. "Deterministic" was not quite true at first: removals were
   recorded in hash order (`b9ed4cb`). I would group the history by revision in the API.
 
@@ -137,8 +137,8 @@ and the "Looking back" lines were written at the end.
   agent (structured outputs, default model, server-side refusal fallbacks).
 - **Commits:** `100f181`, `1ee6e3d`, `3c6d9a9`, `2eeef56`, `fb749fe`, `2dd8d13`, 19 in all
 - **Looking back:** same design. Tests with a scripted LLM and the real SDK against a stub server
-  found ten defects (a NUL character, a null id, wrong reasons). The weak point is honest and
-  large: it was never run against the live Claude API, so answer quality and timing are unknown.
+  found ten defects (a NUL character, a null id, wrong reasons). Run against live Claude only
+  at the very end; that found advice for an old goal surviving a goal change (`c0381b9`, D5).
 
 ### D7. One gateway for every LLM call, and never inside a database transaction
 
@@ -191,8 +191,8 @@ and the "Looking back" lines were written at the end.
 
 ## Anything else
 
-- **Not verified:** any call to the live Claude API (no credential was available while building)
-  and the demo timings. CI passed on its second run; the first failed on a non-executable wrapper.
+- **Live Claude:** checked by hand at the end (a goal in 5 to 7 s, eight tailored steps in about
+  20 s); refusal fallbacks and the demo timings are not verified. CI passes on GitHub.
 - **Known limitations:** no authentication, so any caller can change any learner; one LLM vendor;
   synchronous LLM calls; estimates are heuristics; setting a goal again drops manual gap edits.
 - **Next:** authentication and ownership, an evaluation set for the two prompts, streaming.
