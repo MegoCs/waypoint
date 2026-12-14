@@ -6,6 +6,7 @@ import static org.awaitility.Awaitility.await;
 
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import java.time.Duration;
+import java.util.Locale;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -44,13 +45,14 @@ class AgentGatewayTest {
 
     boolean retryingHelps =
         switch (kind) {
-          case RATE_LIMITED, OVERLOADED, SERVER_ERROR, CONNECTION, TIMEOUT, INVALID_RESPONSE -> true;
+          case RATE_LIMITED, OVERLOADED, SERVER_ERROR, CONNECTION, TIMEOUT, INVALID_RESPONSE ->
+              true;
           // Nobody but the operator can fix credentials.
           case NOT_CONFIGURED, UNAUTHORIZED -> false;
           case REQUEST_REJECTED, REFUSED -> false;
         };
     assertThat(result).isEqualTo(new AgentResult.Unavailable<>(kind.description(), retryingHelps));
-    assertThat(agent.calls(OPERATION, kind.name().toLowerCase())).isOne();
+    assertThat(agent.calls(OPERATION, kind.name().toLowerCase(Locale.ROOT))).isOne();
   }
 
   @Test
@@ -90,6 +92,34 @@ class AgentGatewayTest {
 
     assertThat(Thread.interrupted()).isTrue();
     assertThat(result).isInstanceOf(AgentResult.Unavailable.class);
+  }
+
+  @Test
+  void interruptedCallersDoNotCountAsAnOutage() {
+    llm.hang(Greeting.class);
+
+    for (int i = 0; i < AgentFixture.FAILURE_THRESHOLD; i++) {
+      Thread.currentThread().interrupt();
+      ask();
+      assertThat(Thread.interrupted()).isTrue();
+    }
+
+    assertThat(agent.calls(OPERATION, "interrupted")).isEqualTo(AgentFixture.FAILURE_THRESHOLD);
+    assertThat(agent.gateway.status().state()).isEqualTo(AgentStatus.State.ONLINE);
+  }
+
+  @Test
+  void metricNamesDoNotDependOnTheLocaleOfTheHost() {
+    llm.alwaysFail(LlmException.Kind.INVALID_RESPONSE);
+    Locale hostLocale = Locale.getDefault();
+    Locale.setDefault(Locale.of("tr")); // lower-cases I to a dotless i
+    try {
+      ask();
+    } finally {
+      Locale.setDefault(hostLocale);
+    }
+
+    assertThat(agent.calls(OPERATION, "invalid_response")).isOne();
   }
 
   @ParameterizedTest
