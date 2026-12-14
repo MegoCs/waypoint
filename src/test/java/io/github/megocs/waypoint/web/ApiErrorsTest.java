@@ -208,6 +208,19 @@ class ApiErrorsTest {
   }
 
   @Test
+  void learnerCannotBeRegisteredWithAnUnknownSkill() {
+    String body =
+        """
+        {
+          "displayName": "Ada", "weeklyHours": 6,
+          "skills": [ { "skillId": 999999, "level": "BEGINNER" } ]
+        }
+        """;
+
+    assertThat(api.post("/learners", body)).hasStatus(404);
+  }
+
+  @Test
   void pathAndStepsThatDoNotExistAreNotFound() {
     String ada = api.registerAda();
     api.setFreeTextGoal(ada);

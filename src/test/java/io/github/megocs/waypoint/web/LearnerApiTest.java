@@ -46,6 +46,16 @@ class LearnerApiTest {
   }
 
   @Test
+  void locationLeavesOutTheQueryOfTheRequest() {
+    MvcTestResult result =
+        api.post("/learners?source=demo", "{ \"displayName\": \"Grace\", \"weeklyHours\": 8 }");
+
+    assertThat(result)
+        .hasStatus(201)
+        .hasHeader("Location", "http://localhost/api/v1/learners/" + read(result, "$.id"));
+  }
+
+  @Test
   void skillsAreOptionalWhenRegistering() {
     assertThat(api.post("/learners", "{ \"displayName\": \"Linus\", \"weeklyHours\": 1 }"))
         .hasStatus(201)
