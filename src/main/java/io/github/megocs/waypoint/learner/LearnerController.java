@@ -34,10 +34,12 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 @Tag(name = "Learners")
 class LearnerController {
 
+  private final LearnerRegistration registration;
   private final LearnerService learners;
   private final SkillGraph graph;
 
-  LearnerController(LearnerService learners, SkillGraph graph) {
+  LearnerController(LearnerRegistration registration, LearnerService learners, SkillGraph graph) {
+    this.registration = registration;
     this.learners = learners;
     this.graph = graph;
   }
@@ -67,21 +69,25 @@ class LearnerController {
       @NotNull @LearnableLevel Proficiency level,
       @Nullable @Range(min = 0, max = 60) BigDecimal yearsOfExperience) {}
 
+  record RegisteredLearnerView(AccessKey accessKey, LearnerView learner) {}
+
   @PostMapping
   @Operation(summary = "Register a learner, optionally with their skills")
   @ApiResponse(responseCode = "201", description = "Created")
-  ResponseEntity<LearnerView> registerLearner(@Valid @RequestBody RegisterLearnerRequest request) {
+  ResponseEntity<RegisteredLearnerView> registerLearner(
+      @Valid @RequestBody RegisterLearnerRequest request) {
     List<LearnerSkill> skills =
         request.skills() == null
             ? List.of()
             : request.skills().stream().map(StatedSkill::toLearnerSkill).toList();
-    Learner learner = learners.register(request.displayName(), request.weeklyHours(), skills);
+    var registered = registration.register(request.displayName(), request.weeklyHours(), skills);
     URI location =
         ServletUriComponentsBuilder.fromCurrentRequestUri()
             .path("/{id}")
-            .buildAndExpand(learner.id())
+            .buildAndExpand(registered.learner().id())
             .toUri();
-    return ResponseEntity.created(location).body(view(learner));
+    return ResponseEntity.created(location)
+        .body(new RegisteredLearnerView(registered.accessKey(), view(registered.learner())));
   }
 
   @GetMapping("/{learnerId}")

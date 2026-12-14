@@ -13,7 +13,7 @@ class LearnerApiTest {
   @Autowired private ApiClient api;
 
   @Test
-  void registeringAnswersWithTheProfileAndItsLocation() {
+  void registeringAnswersWithTheKeyTheProfileAndItsLocation() {
     MvcTestResult result =
         api.post(
             "/learners",
@@ -29,20 +29,26 @@ class LearnerApiTest {
 
     assertThat(result)
         .hasStatus(201)
-        .hasHeader("Location", "http://localhost/api/v1/learners/" + read(result, "$.id"))
+        .hasHeader("Location", "http://localhost/api/v1/learners/" + read(result, "$.learner.id"))
         .bodyJson()
         .isStrictlyEqualTo(
             """
             {
-              "id": "%s", "displayName": "Grace", "weeklyHours": 8, "createdAt": "%s",
-              "skills": [
-                { "skillId": 91, "skillName": "C#", "level": "ADVANCED", "yearsOfExperience": 6.5 },
-                { "skillId": 56, "skillName": "Java", "level": "BEGINNER", "yearsOfExperience": 0.0 }
-              ],
-              "goal": null
+              "accessKey": "%s",
+              "learner": {
+                "id": "%s", "displayName": "Grace", "weeklyHours": 8, "createdAt": "%s",
+                "skills": [
+                  { "skillId": 91, "skillName": "C#", "level": "ADVANCED", "yearsOfExperience": 6.5 },
+                  { "skillId": 56, "skillName": "Java", "level": "BEGINNER", "yearsOfExperience": 0.0 }
+                ],
+                "goal": null
+              }
             }
             """
-                .formatted(read(result, "$.id"), read(result, "$.createdAt")));
+                .formatted(
+                    read(result, "$.accessKey"),
+                    read(result, "$.learner.id"),
+                    read(result, "$.learner.createdAt")));
   }
 
   @Test
@@ -52,7 +58,7 @@ class LearnerApiTest {
 
     assertThat(result)
         .hasStatus(201)
-        .hasHeader("Location", "http://localhost/api/v1/learners/" + read(result, "$.id"));
+        .hasHeader("Location", "http://localhost/api/v1/learners/" + read(result, "$.learner.id"));
   }
 
   @Test
@@ -60,7 +66,7 @@ class LearnerApiTest {
     assertThat(api.post("/learners", "{ \"displayName\": \"Linus\", \"weeklyHours\": 1 }"))
         .hasStatus(201)
         .bodyJson()
-        .extractingPath("$.skills")
+        .extractingPath("$.learner.skills")
         .asArray()
         .isEmpty();
   }
