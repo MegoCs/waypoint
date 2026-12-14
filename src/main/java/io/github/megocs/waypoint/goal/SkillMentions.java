@@ -60,11 +60,13 @@ final class SkillMentions {
   /**
    * Whether {@code phrase} occurs in {@code lowerCaseText} as a whole term. A term ends where a
    * letter, digit or one of {@code + # .} does not follow, so "java" is not found in "javascript",
-   * "c" is not found in "c#" and ".net" is not found in "asp.network".
+   * "c" is not found in "c#" and ".net" is not found in "asp.network". A term does not start after
+   * a dot inside a word either, so "js" is not found in "node.js".
    */
   static boolean containsPhrase(String lowerCaseText, String phrase) {
     String quoted = Pattern.quote(phrase.toLowerCase(Locale.ROOT));
-    return Pattern.compile("(?<![\\p{L}\\p{N}])" + quoted + "(?![\\p{L}\\p{N}+#]|\\.\\p{L})")
+    String start = "(?<![\\p{L}\\p{N}]|[\\p{L}\\p{N}]\\.)";
+    return Pattern.compile(start + quoted + "(?![\\p{L}\\p{N}+#]|\\.\\p{L})")
         .matcher(lowerCaseText)
         .find();
   }
