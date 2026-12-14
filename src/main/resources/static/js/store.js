@@ -5,7 +5,12 @@ export const INITIAL_STATE = {
   /** Reference data: the skill graph and the goal templates. */
   skills: [],
   templates: [],
-  learners: [],
+  /** The profiles this browser has a key for: [{ id, displayName, accessKey }]. */
+  profiles: [],
+  /** A stored profile the service would not open, { id, displayName, status }, or null. */
+  refused: null,
+  /** Whether the learner has been told that a profile opens only with its key. */
+  keyExplained: true,
   /** The selected learner (LearnerView) with their gap and path; null when there is none. */
   learner: null,
   gap: null,

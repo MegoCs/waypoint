@@ -1,8 +1,9 @@
 /* One section per view. */
 
-/* New learner */
+/* Adding a learner, and a stored one that cannot be opened */
 
-.new-learner {
+.new-learner,
+.refused {
   max-width: 38rem;
   margin: 0 auto;
   padding: 3rem 1.25rem;
@@ -26,12 +27,54 @@
   grid-column: 1 / -1;
 }
 
+.existing-profile {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.refused {
+  display: grid;
+  gap: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.refused:empty {
+  display: none;
+}
+
+/* Profile ids and keys are told apart character by character. */
+.existing-profile input,
+.access-copier textarea {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace;
+  font-size: var(--text-small);
+}
+
+.access-copier {
+  display: grid;
+  gap: 0.4rem;
+  justify-items: start;
+}
+
+.access-copier .hint:empty {
+  display: none;
+}
+
 /* Profile */
 
 .profile h3 {
   margin-block: 1rem 0.5rem;
 }
 
+.key-notice {
+  display: grid;
+  justify-items: start;
+  margin-top: 0;
+}
+
+.access,
 .deletion {
   display: grid;
   gap: 0.5rem;
@@ -603,7 +646,8 @@ button.step-title {
 }
 
 @media (max-width: 40rem) {
-  .new-learner {
+  .new-learner,
+  .refused {
     padding: 1.5rem 0.75rem;
   }
 

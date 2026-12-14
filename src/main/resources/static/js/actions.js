@@ -4,9 +4,25 @@
 import { api, ApiError } from './api.js';
 import { rememberFocus } from './dom.js';
 import { calendarDate, levelLabel, plural } from './format.js';
+import {
+  forgetProfile,
+  isKeyExplained,
+  markKeyExplained,
+  onProfilesChangedElsewhere,
+  rememberProfile,
+  renameProfile,
+  selectedProfileId,
+  selectProfile,
+  storedProfiles,
+} from './profiles.js';
 
-const SELECTED_LEARNER_KEY = 'waypoint.learner';
 const AGENT_POLL_MILLIS = 10_000;
+
+/** What the service answers when it will not open a profile: no key, the wrong key, no such learner. */
+const REFUSALS = [401, 403, 404];
+const isRefusal = (error) => error instanceof ApiError && REFUSALS.includes(error.status);
+
+const NO_LEARNER = { learner: null, gap: null, path: null };
 
 export function createActions(store) {
   /**
@@ -28,7 +44,12 @@ export function createActions(store) {
       failure =
         error instanceof ApiError ? error : new ApiError(0, 'Something went wrong on this page.');
     }
-    const error = failure && { detail: failure.message, fieldErrors: failure.fieldErrors, retry };
+    const openId = store.state.learner?.id;
+    const refused = isRefusal(failure) && openId !== undefined && (await showIfRefused(openId));
+    const error =
+      failure && !refused
+        ? { detail: failure.message, fieldErrors: failure.fieldErrors, retry }
+        : null;
     // In one go, so that the page does not jump between the last outcome and this one.
     store.update({ busy: null, message, error });
     restoreFocus();
@@ -48,10 +69,25 @@ export function createActions(store) {
     store.update(Object.fromEntries(parts.map((part, index) => [part, values[index]])));
   }
 
+  /** Shows the profile, or that the service refuses it; the learner then decides what to do. */
   async function open(id) {
-    const [learner, gap, path] = await Promise.all([api.learner(id), api.gap(id), api.path(id)]);
-    localStorage.setItem(SELECTED_LEARNER_KEY, id);
+    let learner;
+    try {
+      learner = await api.learner(id);
+    } catch (error) {
+      if (!isRefusal(error)) throw error;
+      showRefusal(id, error.status);
+      return;
+    }
+    // Both need a goal, so without one there is nothing to ask for.
+    const [gap, path] = learner.goal
+      ? await Promise.all([api.gap(id), api.path(id)])
+      : [null, null];
+    selectProfile(id);
+    renameProfile(id, learner.displayName);
     store.update({
+      profiles: storedProfiles(),
+      refused: null,
       learner,
       gap,
       path,
@@ -61,17 +97,32 @@ export function createActions(store) {
     });
   }
 
+  function showRefusal(id, status) {
+    const { displayName } =
+      store.state.profiles.find((profile) => profile.id === id) ?? store.state.learner;
+    store.update({ ...NO_LEARNER, creating: false, refused: { id, displayName, status } });
+  }
+
+  /**
+   * Finds out what a refused request means: a 404 may be about one step or skill, or say that the
+   * learner was deleted from another browser.
+   */
+  async function showIfRefused(id) {
+    const refusal = await api.learner(id).then(
+      () => null,
+      (error) => (isRefusal(error) ? error : null),
+    );
+    if (refusal) showRefusal(id, refusal.status);
+    return refusal !== null;
+  }
+
   async function openFirstOrCreate() {
-    const learners = await api.learners();
-    store.update({ learners });
-    const remembered = localStorage.getItem(SELECTED_LEARNER_KEY);
-    const choice = learners.find(({ id }) => id === remembered) ?? learners[0];
-    if (choice) {
-      await open(choice.id);
-    } else {
-      localStorage.removeItem(SELECTED_LEARNER_KEY);
-      store.update({ learner: null, gap: null, path: null, creating: true });
-    }
+    const profiles = storedProfiles();
+    store.update({ ...NO_LEARNER, refused: null, profiles });
+    const remembered = selectedProfileId();
+    const choice = profiles.find(({ id }) => id === remembered) ?? profiles[0];
+    if (choice) await open(choice.id);
+    else store.update({ creating: true });
   }
 
   /** Runs a change to the profile or the requirements and reports what it did to the path. */
@@ -118,6 +169,8 @@ export function createActions(store) {
   const actions = {
     start() {
       setInterval(() => document.hidden || refreshAgent(), AGENT_POLL_MILLIS);
+      onProfilesChangedElsewhere(() => store.update({ profiles: storedProfiles() }));
+      store.update({ keyExplained: isKeyExplained() });
       return actions.load();
     },
 
@@ -128,23 +181,52 @@ export function createActions(store) {
         await openFirstOrCreate();
       }),
 
-    selectLearner: (id) => perform({ label: 'Loading the learner…' }, () => open(id)),
+    async selectLearner(id) {
+      const failure = await perform({ label: 'Loading the learner…' }, () => open(id));
+      // Nothing was opened, so the picker has to go back to the learner that still is.
+      if (failure) store.update({ profiles: storedProfiles() });
+    },
 
     startCreating: () => store.update({ creating: true, error: null, message: null }),
     cancelCreating: () => store.update({ creating: false, error: null }),
 
     createLearner: (profile) =>
       perform({ label: 'Creating the profile…' }, async () => {
-        const { id } = await api.createLearner(profile);
-        store.update({ learners: await api.learners() });
-        await open(id);
+        const { accessKey, learner } = await api.createLearner(profile);
+        rememberProfile({ ...learner, accessKey });
+        store.update({ profiles: storedProfiles() });
+        await open(learner.id);
       }),
+
+    /** Adds a profile made in another browser, once the service has accepted its key. */
+    openExisting: (id, accessKey) =>
+      perform({ label: 'Opening the profile…' }, async () => {
+        const learner = await api.learnerWithKey(id, accessKey).catch((error) => {
+          throw isRefusal(error) ? rejectedAccess(error) : error;
+        });
+        rememberProfile({ ...learner, accessKey });
+        store.update({ profiles: storedProfiles() });
+        await open(learner.id);
+      }),
+
+    /** Drops a profile from this browser only; the service keeps it. */
+    forgetProfile: (id) =>
+      perform({ label: 'Loading…' }, async () => {
+        forgetProfile(id);
+        await openFirstOrCreate();
+      }),
+
+    dismissKeyNotice() {
+      markKeyExplained();
+      store.update({ keyExplained: true });
+    },
 
     updateLearner: (profile) =>
       perform({ label: 'Saving…' }, async () => {
         const { id } = store.state.learner;
-        store.update({ learner: await api.updateLearner(id, profile) });
-        store.update({ learners: await api.learners() });
+        const learner = await api.updateLearner(id, profile);
+        renameProfile(id, learner.displayName);
+        store.update({ learner, profiles: storedProfiles() });
         await reread(id, 'path');
         const completion = store.state.path?.progress.projectedCompletion;
         return (
@@ -157,7 +239,9 @@ export function createActions(store) {
 
     deleteLearner: () =>
       perform({ label: 'Deleting…' }, async () => {
-        await api.deleteLearner(store.state.learner.id);
+        const { id } = store.state.learner;
+        await api.deleteLearner(id);
+        forgetProfile(id);
         await openFirstOrCreate();
       }),
 
@@ -174,7 +258,7 @@ export function createActions(store) {
         const { learner, path: before } = store.state;
         store.update({ learner: await api.setGoal(learner.id, goal), coachNotice: null });
         await reread(learner.id, 'gap', 'path');
-        store.update({ tab: 'gap', learners: await api.learners() });
+        store.update({ tab: 'gap' });
         return describeReplan(before, store.state.path);
       });
     },
@@ -224,6 +308,14 @@ export function createActions(store) {
   };
   return actions;
 }
+
+/** Points a refused "open with id and key" at the field that is wrong. */
+const rejectedAccess = ({ status }) =>
+  new ApiError(400, 'The profile was not opened.', [
+    status === 404
+      ? { field: 'id', message: 'there is no profile with this id' }
+      : { field: 'key', message: 'this key does not open the profile with this id' },
+  ]);
 
 const tailoredSteps = (path) =>
   path?.steps.filter(({ guidance }) => guidance.source === 'AGENT') ?? [];

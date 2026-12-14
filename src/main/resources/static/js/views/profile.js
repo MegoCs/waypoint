@@ -12,13 +12,15 @@ import {
 import { h, replace } from '../dom.js';
 import { createSkillPicker } from '../skill-picker.js';
 import { watch } from '../store.js';
-import { profileForm } from './learners.js';
+import { isStorageKept } from '../profiles.js';
+import { accessCopier, profileForm } from './learners.js';
 
 export function mountProfile(container, store, actions) {
+  const keyNotice = h('div', {});
   const header = h('div', { class: 'section-head' });
   const editor = h('div', { class: 'profile-editor', hidden: true });
   const skills = h('div', {});
-  container.append(header, editor, h('h3', {}, 'Skills'), addSkillForm(store, actions), skills);
+  container.append(keyNotice, header, editor, h('h3', {}, 'Skills'), addSkillForm(store, actions), skills);
 
   const { form, reset } = profileForm({
     submitLabel: 'Save',
@@ -29,20 +31,30 @@ export function mountProfile(container, store, actions) {
     },
   });
   form.querySelector('.form-actions').append(button('Cancel', () => edit(false), { kind: 'quiet' }));
+  const access = h('div', { class: 'access' });
   const deletion = h('div', { class: 'deletion' });
-  editor.append(form, deletion);
+  editor.append(form, access, deletion);
 
   function edit(open) {
     editor.hidden = !open;
     header.hidden = open;
     if (open) {
       reset(store.state.learner);
+      replace(
+        access,
+        h('p', { class: 'hint' }, 'Another browser can open this profile with its id and key.'),
+        openProfile() && accessCopier(openProfile()),
+      );
       askToDelete(false);
       form.elements.displayName.focus();
     } else {
       header.querySelector('button').focus();
     }
   }
+
+  /** The open learner's entry with the key; undefined once another tab has forgotten it. */
+  const openProfile = () =>
+    store.state.profiles.find(({ id }) => id === store.state.learner.id);
 
   /** Deleting cannot be undone, so it takes a second, explicit click. */
   function askToDelete(asking) {
@@ -66,6 +78,15 @@ export function mountProfile(container, store, actions) {
     );
     keep.focus();
   }
+
+  // Said once per browser, beside the first profile it opens, until the learner dismisses it.
+  let explainedId = null;
+  watch(store, ['keyExplained', 'learner'], ({ keyExplained, learner }) => {
+    const id = keyExplained ? null : (learner?.id ?? null);
+    if (id === explainedId) return;
+    explainedId = id;
+    replace(keyNotice, id && aboutTheKey(openProfile(), actions.dismissKeyNotice));
+  });
 
   let shownId = null;
   watch(store, ['learner'], ({ learner }) => {
@@ -97,6 +118,24 @@ export function mountProfile(container, store, actions) {
     }
   });
 }
+
+const aboutTheKey = (profile, dismiss) =>
+  h(
+    'div',
+    { class: 'notice key-notice' },
+    h(
+      'p',
+      {},
+      h('strong', {}, 'This profile opens with a key, not a password'),
+      isStorageKept()
+        ? 'The key is kept in this browser and cannot be recovered. Copy it to open the profile ' +
+            'elsewhere or as a backup, now or later under Edit.'
+        : 'This browser refused to keep the key, and it cannot be recovered. Copy it before you ' +
+            'close this page.',
+    ),
+    profile && accessCopier(profile),
+    button('Got it', dismiss, { kind: 'quiet' }),
+  );
 
 function skillRow(skill, actions) {
   const { skillId, skillName } = skill;
