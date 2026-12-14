@@ -11,7 +11,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 /** Every way a request can be refused, and the problem detail that tells the caller why. */
@@ -22,6 +24,7 @@ class ApiErrorsTest {
   private static final String BEGINNER_LEVEL = "{ \"level\": \"BEGINNER\" }";
 
   @Autowired private ApiClient api;
+  @Autowired private MockMvcTester mvc;
   @Autowired private FakeLlmClient llm;
 
   @BeforeEach
@@ -160,6 +163,44 @@ class ApiErrorsTest {
         .containsExactly(rejectedField);
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"\\u0000", "\\u0007", "\\n", "\\u0085"})
+  void textThatCannotBeShownOnOneLineIsRejected(String escaped) {
+    String ada = api.registerAda();
+    String name = "{ \"displayName\": \"A%sda\", \"weeklyHours\": 6 }".formatted(escaped);
+    String goal = "{ \"kind\": \"ROLE\", \"title\": \"Ja%sva\" }".formatted(escaped);
+
+    assertRejectedField(api.post("/learners", name), "displayName");
+    assertRejectedField(api.put(ada, name), "displayName");
+    assertRejectedField(api.put(ada + "/goal", goal), "title");
+  }
+
+  @Test
+  void descriptionMayHaveSeveralLinesButNoOtherControlCharacters() {
+    String goal = api.registerAda() + "/goal";
+    String body = "{ \"kind\": \"ROLE\", \"title\": \"Java\", \"description\": \"%s\" }";
+
+    assertRejectedField(api.put(goal, body.formatted("one\\u0000two")), "description");
+    assertThat(api.put(goal, body.formatted("one\\r\\n\\ttwo"))).hasStatusOk();
+  }
+
+  @Test
+  void messagesAreEnglishWhateverTheBrowserPrefers() {
+    assertThat(
+            mvc.post()
+                .uri("/api/v1/learners")
+                .header(HttpHeaders.ACCEPT_LANGUAGE, "de-DE,de;q=0.9")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"displayName\": \"\", \"weeklyHours\": 0 }"))
+        .hasStatus(400)
+        .bodyJson()
+        .extractingPath("$.errors")
+        .asArray()
+        .containsExactlyInAnyOrder(
+            error("displayName", "must not be blank"),
+            error("weeklyHours", "must be between 1 and 80"));
+  }
+
   @Test
   void malformedIdIsABadRequest() {
     assertThat(api.get("/learners/42")).hasStatus(400).bodyJson().hasPath("$.detail");
@@ -249,6 +290,15 @@ class ApiErrorsTest {
                 .extractingPath("$.detail")
                 .asString()
                 .startsWith("Set a goal first"));
+  }
+
+  private static void assertRejectedField(MvcTestResult result, String field) {
+    assertThat(result)
+        .hasStatus(400)
+        .bodyJson()
+        .extractingPath("$.errors[*].field")
+        .asArray()
+        .containsExactly(field);
   }
 
   private static void assertBadRequest(MvcTestResult result, String detail) {

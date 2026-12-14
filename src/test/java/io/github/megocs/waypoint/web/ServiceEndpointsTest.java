@@ -2,7 +2,10 @@ package io.github.megocs.waypoint.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
@@ -40,6 +43,84 @@ class ServiceEndpointsTest {
         .asArray()
         .isNotEmpty()
         .allSatisfy(id -> assertThat((String) id).matches("[a-zA-Z]+"));
+  }
+
+  @Test
+  void openApiDocumentOffersOnlyLevelsThatRequestsMayContain() {
+    Object[] levels = {"BEGINNER", "INTERMEDIATE", "ADVANCED", "EXPERT"};
+
+    assertThat(mvc.get().uri("/v3/api-docs"))
+        .bodyJson()
+        .hasPathSatisfying(
+            "$.components.schemas.StatedSkill.properties.level.enum",
+            it -> assertThat(it).asArray().containsExactly(levels))
+        .hasPathSatisfying(
+            "$.components.schemas.RateSkillRequest.properties.level.enum",
+            it -> assertThat(it).asArray().containsExactly(levels))
+        .hasPathSatisfying(
+            "$.components.schemas.RequireSkillRequest.properties.targetLevel.enum",
+            it -> assertThat(it).asArray().containsExactly(levels))
+        .hasPathSatisfying(
+            "$.components.schemas.GapItemView.properties.currentLevel.enum",
+            it -> assertThat(it).asArray().contains("NONE"));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "get,    /api/v1/skills,                             200",
+    "get,    /api/v1/learners,                           200",
+    "post,   /api/v1/learners,                           201 400 404",
+    "get,    /api/v1/learners/{learnerId},               200 400 404",
+    "delete, /api/v1/learners/{learnerId},               204 400 404 409",
+    "put,    /api/v1/learners/{learnerId}/goal,          200 400 404 409",
+    "get,    /api/v1/learners/{learnerId}/gap,           200 400 404 409",
+    "get,    /api/v1/learners/{learnerId}/path,          200 400 404",
+    "post,   /api/v1/learners/{learnerId}/path,          200 400 404 409"
+  })
+  void openApiDocumentListsTheAnswersOfEachOperation(String method, String path, String statuses) {
+    assertThat(mvc.get().uri("/v3/api-docs"))
+        .bodyJson()
+        .extractingPath("$.paths['%s'].%s.responses".formatted(path, method))
+        .asMap()
+        .containsOnlyKeys(statuses.split(" "));
+  }
+
+  @Test
+  void openApiDocumentGroupsOperationsInTheOrderOfTheJourney() {
+    assertThat(mvc.get().uri("/v3/api-docs"))
+        .bodyJson()
+        .extractingPath("$.tags[*].name")
+        .asArray()
+        .containsExactly("Reference data", "Learners", "Gap", "Path", "Agent");
+  }
+
+  @Test
+  void openApiDocumentDescribesAGoalAsEitherOfItsForms() {
+    assertThat(mvc.get().uri("/v3/api-docs"))
+        .bodyJson()
+        .doesNotHavePath("$.components.schemas.SetGoalRequest.properties")
+        .extractingPath("$.components.schemas.SetGoalRequest.oneOf[*]['$ref']")
+        .asArray()
+        .containsExactly("#/components/schemas/FreeTextGoal", "#/components/schemas/TemplateGoal");
+  }
+
+  @Test
+  void openApiDocumentDefinesTheProblemDetailOnce() {
+    assertThat(mvc.get().uri("/v3/api-docs"))
+        .bodyJson()
+        .hasPathSatisfying(
+            "$.paths['/api/v1/learners'].post.responses['400']",
+            it -> assertThat(it).isEqualTo(Map.of("$ref", "#/components/responses/BadRequest")))
+        .hasPathSatisfying(
+            "$.components.responses.BadRequest.content['application/problem+json'].schema",
+            it -> assertThat(it).isEqualTo(Map.of("$ref", "#/components/schemas/Problem")))
+        .hasPathSatisfying(
+            "$.components.schemas.Problem.properties",
+            it ->
+                assertThat(it)
+                    .asMap()
+                    .containsOnlyKeys("type", "title", "status", "detail", "instance", "errors"))
+        .hasPath("$.components.schemas.FieldViolation.properties.field");
   }
 
   @Test

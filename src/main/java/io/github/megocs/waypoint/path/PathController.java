@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/learners/{learnerId}/path")
-@Tag(name = "Path", description = "The learning path, progress along it and how it changed")
+@Tag(name = "Path")
 class PathController {
 
   private final PathService paths;
