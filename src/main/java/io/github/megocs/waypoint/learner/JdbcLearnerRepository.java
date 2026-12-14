@@ -23,6 +23,14 @@ import org.springframework.stereotype.Repository;
 @Repository
 class JdbcLearnerRepository implements LearnerRepository {
 
+  private static final String SELECT_LEARNER =
+      """
+      select id, version, created_at, display_name, weekly_hours,
+             goal_kind, goal_title, goal_description, goal_source, goal_summary, goal_notice
+      from learner
+      where id = :id
+      """;
+
   private final JdbcClient jdbc;
   private final Clock clock;
 
@@ -33,59 +41,82 @@ class JdbcLearnerRepository implements LearnerRepository {
 
   @Override
   public Optional<Learner> findById(UUID id) {
-    List<LearnerSkill> skills =
-        jdbc.sql(
-                """
-                select skill_id, level, years_experience
-                from learner_skill
-                where learner_id = :id
-                order by skill_id
-                """)
-            .param("id", id)
-            .query((rs, rowNum) ->
-                new LearnerSkill(
-                    rs.getInt("skill_id"),
-                    Proficiency.valueOf(rs.getString("level")),
-                    rs.getBigDecimal("years_experience")))
-            .list();
+    return find(SELECT_LEARNER, id);
+  }
 
-    List<Requirement> requirements =
-        jdbc.sql(
-                """
-                select skill_id, target_level, origin, rationale
-                from goal_requirement
-                where learner_id = :id
-                order by skill_id
-                """)
-            .param("id", id)
-            .query((rs, rowNum) ->
-                new Requirement(
-                    rs.getInt("skill_id"),
-                    Proficiency.valueOf(rs.getString("target_level")),
-                    RequirementOrigin.valueOf(rs.getString("origin")),
-                    rs.getString("rationale")))
-            .list();
-
-    return jdbc.sql(
-            """
-            select id, version, created_at, display_name, weekly_hours,
-                   goal_kind, goal_title, goal_description, goal_source, goal_summary, goal_notice
-            from learner
-            where id = :id
-            """)
+  /**
+   * Reads the learner's row, and with it the version, before the rows that belong to it. Each
+   * statement sees the latest commit, so in the other order a change committed in between would
+   * pair old children with the new version, and the next update would silently undo that change.
+   */
+  private Optional<Learner> find(String sql, UUID id) {
+    return jdbc.sql(sql)
         .param("id", id)
         .query((rs, rowNum) ->
-            Learner.restore(
+            new LearnerRow(
                 rs.getObject("id", UUID.class),
                 rs.getInt("version"),
                 rs.getTimestamp("created_at").toInstant(),
                 rs.getString("display_name"),
                 rs.getInt("weekly_hours"),
-                skills,
                 goalOf(rs),
-                goalAnalysisOf(rs),
-                requirements))
-        .optional();
+                goalAnalysisOf(rs)))
+        .optional()
+        .map(row ->
+            Learner.restore(
+                row.id(),
+                row.version(),
+                row.createdAt(),
+                row.displayName(),
+                row.weeklyHours(),
+                findSkills(id),
+                row.goal(),
+                row.goalAnalysis(),
+                findRequirements(id)));
+  }
+
+  private record LearnerRow(
+      UUID id,
+      int version,
+      Instant createdAt,
+      String displayName,
+      int weeklyHours,
+      @Nullable Goal goal,
+      @Nullable GoalAnalysis goalAnalysis) {}
+
+  private List<LearnerSkill> findSkills(UUID learnerId) {
+    return jdbc.sql(
+            """
+            select skill_id, level, years_experience
+            from learner_skill
+            where learner_id = :id
+            order by skill_id
+            """)
+        .param("id", learnerId)
+        .query((rs, rowNum) ->
+            new LearnerSkill(
+                rs.getInt("skill_id"),
+                Proficiency.valueOf(rs.getString("level")),
+                rs.getBigDecimal("years_experience")))
+        .list();
+  }
+
+  private List<Requirement> findRequirements(UUID learnerId) {
+    return jdbc.sql(
+            """
+            select skill_id, target_level, origin, rationale
+            from goal_requirement
+            where learner_id = :id
+            order by skill_id
+            """)
+        .param("id", learnerId)
+        .query((rs, rowNum) ->
+            new Requirement(
+                rs.getInt("skill_id"),
+                Proficiency.valueOf(rs.getString("target_level")),
+                RequirementOrigin.valueOf(rs.getString("origin")),
+                rs.getString("rationale")))
+        .list();
   }
 
   private static @Nullable Goal goalOf(ResultSet rs) throws SQLException {
