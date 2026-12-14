@@ -6,6 +6,7 @@ import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.PathItem.HttpMethod;
 import io.swagger.v3.oas.models.headers.Header;
 import io.swagger.v3.oas.models.media.Content;
+import io.swagger.v3.oas.models.media.IntegerSchema;
 import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.media.StringSchema;
@@ -35,7 +36,16 @@ class ProblemResponses implements OpenApiCustomizer {
     },
     FORBIDDEN("403", "Forbidden", "The access key is not this learner's key"),
     NOT_FOUND("404", "NotFound", "Something the request refers to does not exist"),
-    CONFLICT("409", "Conflict", "The learner has no goal yet, or was changed by another request");
+    CONFLICT("409", "Conflict", "The learner has no goal yet, or was changed by another request"),
+    TOO_MANY_REQUESTS("429", "TooManyRequests", "Too many learners registered within a minute") {
+      @Override
+      ApiResponse definition() {
+        return super.definition()
+            .addHeaderObject(
+                HttpHeaders.RETRY_AFTER,
+                new Header().description("Seconds to wait").schema(new IntegerSchema()));
+      }
+    };
 
     private final String status;
     private final String name;
@@ -83,9 +93,13 @@ class ProblemResponses implements OpenApiCustomizer {
     if (hasBody || refersById) {
       Reusable.BAD_REQUEST.addTo(operation);
     }
+    boolean registers = method == HttpMethod.POST && path.equals("/api/v1/learners");
     // Registering a learner names skills by id in its body.
-    if (refersById || (method == HttpMethod.POST && path.equals("/api/v1/learners"))) {
+    if (refersById || registers) {
       Reusable.NOT_FOUND.addTo(operation);
+    }
+    if (registers) {
+      Reusable.TOO_MANY_REQUESTS.addTo(operation);
     }
     boolean needsKey = path.startsWith(AccessKeyInterceptor.LEARNER);
     if (needsKey) {
