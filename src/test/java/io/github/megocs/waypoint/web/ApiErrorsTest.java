@@ -11,7 +11,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 /** Every way a request can be refused, and the problem detail that tells the caller why. */
@@ -22,6 +24,7 @@ class ApiErrorsTest {
   private static final String BEGINNER_LEVEL = "{ \"level\": \"BEGINNER\" }";
 
   @Autowired private ApiClient api;
+  @Autowired private MockMvcTester mvc;
   @Autowired private FakeLlmClient llm;
 
   @BeforeEach
@@ -179,6 +182,23 @@ class ApiErrorsTest {
 
     assertRejectedField(api.put(goal, body.formatted("one\\u0000two")), "description");
     assertThat(api.put(goal, body.formatted("one\\r\\n\\ttwo"))).hasStatusOk();
+  }
+
+  @Test
+  void messagesAreEnglishWhateverTheBrowserPrefers() {
+    assertThat(
+            mvc.post()
+                .uri("/api/v1/learners")
+                .header(HttpHeaders.ACCEPT_LANGUAGE, "de-DE,de;q=0.9")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"displayName\": \"\", \"weeklyHours\": 0 }"))
+        .hasStatus(400)
+        .bodyJson()
+        .extractingPath("$.errors")
+        .asArray()
+        .containsExactlyInAnyOrder(
+            error("displayName", "must not be blank"),
+            error("weeklyHours", "must be between 1 and 80"));
   }
 
   @Test
