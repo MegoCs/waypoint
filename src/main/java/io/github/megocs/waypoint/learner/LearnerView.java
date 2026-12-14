@@ -17,10 +17,10 @@ record LearnerView(
     String displayName,
     int weeklyHours,
     Instant createdAt,
-    List<SkillView> skills,
+    List<ProfileSkillView> skills,
     @Nullable GoalView goal) {
 
-  record SkillView(
+  record ProfileSkillView(
       int skillId, String skillName, Proficiency level, BigDecimal yearsOfExperience) {}
 
   record GoalView(
@@ -29,15 +29,16 @@ record LearnerView(
   record AnalysisView(GoalAnalysis.Source source, String summary, @Nullable String notice) {}
 
   static LearnerView of(Learner learner, SkillGraph graph) {
-    List<SkillView> skills =
+    List<ProfileSkillView> skills =
         learner.skills().stream()
             .map(skill ->
-                new SkillView(
+                new ProfileSkillView(
                     skill.skillId(),
                     graph.get(skill.skillId()).name(),
                     skill.level(),
                     skill.yearsOfExperience()))
-            .sorted(Comparator.comparing(SkillView::skillName, String.CASE_INSENSITIVE_ORDER))
+            .sorted(
+                Comparator.comparing(ProfileSkillView::skillName, String.CASE_INSENSITIVE_ORDER))
             .toList();
     GoalView goal =
         learner

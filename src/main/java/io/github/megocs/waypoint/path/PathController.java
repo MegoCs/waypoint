@@ -29,13 +29,13 @@ class PathController {
       description =
           "Planning is deterministic. Tailoring asks the LLM coach and may take several seconds;"
               + " when it is unavailable the steps keep standard guidance and notice says so.")
-  PathView generate(@PathVariable UUID learnerId) {
+  PathView generatePath(@PathVariable UUID learnerId) {
     return view(paths.generate(learnerId));
   }
 
   @GetMapping
   @Operation(summary = "The path with progress, the next step and recent changes")
-  PathView get(@PathVariable UUID learnerId) {
+  PathView getPath(@PathVariable UUID learnerId) {
     return view(paths.get(learnerId));
   }
 
@@ -51,7 +51,7 @@ class PathController {
   @Operation(
       summary = "Ask the LLM coach to tailor the next steps that still have standard guidance",
       description = "The way to retry after the LLM was unavailable.")
-  PathView tailor(@PathVariable UUID learnerId) {
+  PathView tailorPath(@PathVariable UUID learnerId) {
     return view(paths.tailor(learnerId));
   }
 

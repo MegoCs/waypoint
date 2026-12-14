@@ -83,7 +83,7 @@ class GapController {
 
   @GetMapping
   @Operation(summary = "The gap between the learner's skills and their goal, open gaps first")
-  GapView get(@PathVariable UUID learnerId) {
+  GapView getGap(@PathVariable UUID learnerId) {
     return view(learners.get(learnerId));
   }
 

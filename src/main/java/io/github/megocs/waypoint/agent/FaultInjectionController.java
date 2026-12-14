@@ -32,7 +32,7 @@ class FaultInjectionController {
 
   @PutMapping
   @Operation(summary = "Simulate an LLM outage or timeout, or stop simulating")
-  AgentStatus inject(@Valid @RequestBody InjectFaultRequest request) {
+  AgentStatus injectFault(@Valid @RequestBody InjectFaultRequest request) {
     faults.inject(request.fault());
     return agent.status();
   }

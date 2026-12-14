@@ -4,6 +4,7 @@ import io.github.megocs.waypoint.skill.LearnableLevel;
 import io.github.megocs.waypoint.skill.Proficiency;
 import io.github.megocs.waypoint.skill.SkillGraph;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -72,7 +73,8 @@ class LearnerController {
 
   @PostMapping
   @Operation(summary = "Register a learner, optionally with their skills")
-  ResponseEntity<LearnerView> register(@Valid @RequestBody RegisterLearnerRequest request) {
+  @ApiResponse(responseCode = "201", description = "Created")
+  ResponseEntity<LearnerView> registerLearner(@Valid @RequestBody RegisterLearnerRequest request) {
     List<LearnerSkill> skills =
         request.skills() == null
             ? List.of()
@@ -88,7 +90,7 @@ class LearnerController {
 
   @GetMapping
   @Operation(summary = "All learners, for picking one")
-  List<LearnerSummaryView> list() {
+  List<LearnerSummaryView> listLearners() {
     return learners.list().stream()
         .map(summary ->
             new LearnerSummaryView(
@@ -98,13 +100,13 @@ class LearnerController {
 
   @GetMapping("/{learnerId}")
   @Operation(summary = "A learner's profile: skills, levels, experience and goal")
-  LearnerView get(@PathVariable UUID learnerId) {
+  LearnerView getLearner(@PathVariable UUID learnerId) {
     return view(learners.get(learnerId));
   }
 
   @PutMapping("/{learnerId}")
   @Operation(summary = "Change name and weekly study hours")
-  LearnerView update(
+  LearnerView updateLearner(
       @PathVariable UUID learnerId, @Valid @RequestBody UpdateProfileRequest request) {
     return view(learners.updateProfile(learnerId, request.displayName(), request.weeklyHours()));
   }
@@ -112,7 +114,7 @@ class LearnerController {
   @DeleteMapping("/{learnerId}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @Operation(summary = "Delete a learner and their path")
-  void delete(@PathVariable UUID learnerId) {
+  void deleteLearner(@PathVariable UUID learnerId) {
     learners.delete(learnerId);
   }
 

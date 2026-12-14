@@ -25,6 +25,24 @@ class ServiceEndpointsTest {
   }
 
   @Test
+  void openApiDocumentKeepsSkillsAndProfileSkillsApart() {
+    assertThat(mvc.get().uri("/v3/api-docs"))
+        .bodyJson()
+        .hasPath("$.components.schemas.SkillView.properties.parentId")
+        .hasPath("$.components.schemas.ProfileSkillView.properties.yearsOfExperience");
+  }
+
+  @Test
+  void openApiOperationsHaveReadableIds() {
+    assertThat(mvc.get().uri("/v3/api-docs"))
+        .bodyJson()
+        .extractingPath("$.paths[*][*].operationId")
+        .asArray()
+        .isNotEmpty()
+        .allSatisfy(id -> assertThat((String) id).matches("[a-zA-Z]+"));
+  }
+
+  @Test
   void swaggerUiIsServedAtDocs() {
     assertThat(mvc.get().uri("/docs")).hasStatus3xxRedirection();
   }
