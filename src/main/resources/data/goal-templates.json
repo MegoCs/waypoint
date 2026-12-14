@@ -21,7 +21,7 @@
     "kind": "ROLE",
     "title": "Backend Engineer (.NET)",
     "description": "Build and operate services with C# and .NET on SQL Server and Azure.",
-    "keywords": ["backend", ".net", "dotnet", "c#", "csharp"],
+    "keywords": ["backend", ".net", "dotnet", "asp.net", "c#", "csharp"],
     "skills": [
       { "name": "C#", "level": "ADVANCED" },
       { "name": ".NET Core", "level": "INTERMEDIATE" },

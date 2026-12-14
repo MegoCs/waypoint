@@ -4,6 +4,7 @@ import io.github.megocs.waypoint.skill.LearnableLevel;
 import io.github.megocs.waypoint.skill.Proficiency;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.tags.Tag;
 import java.lang.annotation.Annotation;
 import java.util.List;
@@ -57,10 +58,13 @@ class OpenApiConfiguration {
    */
   @Bean
   OpenApiCustomizer alternativesOnly() {
-    return api ->
-        api.getComponents().getSchemas().values().stream()
-            .filter(schema -> schema.getOneOf() != null)
-            .forEach(schema -> schema.setProperties(null));
+    return api -> {
+      for (Schema<?> schema : api.getComponents().getSchemas().values()) {
+        if (schema.getOneOf() != null) {
+          schema.setProperties(null);
+        }
+      }
+    };
   }
 
   /** Documents the levels a request may contain: what the constraint rejects is not offered. */

@@ -41,6 +41,7 @@ management:
       show-details: when-authorized
 
 springdoc:
+  default-produces-media-type: application/json
   swagger-ui:
     enabled: true
     path: /docs

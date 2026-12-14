@@ -28,10 +28,8 @@ Two more ways, for development. Both also need a JDK 25, with `JAVA_HOME` pointi
 ./mvnw spring-boot:run
 
 # A throwaway Testcontainers PostgreSQL, gone when the service stops
-./mvnw spring-boot:test-run -Dspring-boot.run.arguments=--spring.docker.compose.enabled=false
+./mvnw spring-boot:test-run
 ```
-
-Without the argument, `test-run` also starts the database from `compose.yaml` and uses that one.
 
 On Windows, `mvnw.cmd` can fail on its first run when antivirus software locks the freshly unpacked
 Maven directory. Running `./mvnw` once from Git Bash gets past it.
@@ -204,7 +202,7 @@ flowchart LR
 ./mvnw verify
 ```
 
-This runs all 799 tests, checks the formatting and writes a coverage report to `target/site/jacoco`. CI
+This runs all 877 tests, checks the formatting and writes a coverage report to `target/site/jacoco`. CI
 does the same on every pull request and also builds the container image. Integration tests run against a
 real PostgreSQL through Testcontainers, so Docker has to be running. `./mvnw spotless:apply` fixes
 formatting.
@@ -212,11 +210,11 @@ formatting.
 | Tests in | Count | What they cover |
 |---|---|---|
 | `path` | 316 | Planning order, replanning, progress, the path's SQL |
-| `agent` | 127 | Every kind of LLM failure, validation of answers, circuit breaker, deadline |
-| `goal` | 105 | Rule-based interpretation, templates, foundations |
+| `agent` | 139 | Every kind of LLM failure, validation of answers, circuit breaker, deadline |
+| `goal` | 145 | Rule-based interpretation, templates, foundations |
 | `service` | 97 | Use cases against PostgreSQL: fallbacks, concurrent changes, no LLM call inside a transaction |
-| `web` | 57 | The HTTP API: the whole journey, validation, error responses |
-| `gap`, `learner`, `skill` | 96 | Gap analysis, estimates, the learner profile and its SQL, the skill graph |
+| `web` | 76 | The HTTP API: the whole journey, validation, error responses |
+| `gap`, `learner`, `skill` | 103 | Gap analysis, estimates, the learner profile and its SQL, the skill graph |
 | Application start | 1 | The context starts and the migrations apply |
 
 No test calls Claude and none needs a credential. Most replace the LLM client with a fake; the tests of
