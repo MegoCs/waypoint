@@ -26,6 +26,7 @@ class LearnerTest {
 
   private static final int JAVA = 56;
   private static final int DOCKER = 13;
+  private static final int GIT = 233;
 
   private static final Goal GOAL = new Goal(GoalKind.ROLE, "Backend engineer", "");
   private static final GoalAnalysis ANALYSIS =
@@ -128,6 +129,63 @@ class LearnerTest {
   }
 
   @Test
+  void theSameGoalAgainKeepsManualRequirementsOverDerivedOnes() {
+    learner.pursue(GOAL, ANALYSIS, List.of(derived(JAVA, ADVANCED), derived(GIT, BEGINNER)));
+    learner.require(requirement(JAVA, BEGINNER));
+    learner.require(requirement(DOCKER, INTERMEDIATE));
+
+    learner.pursue(GOAL, ANALYSIS, List.of(derived(JAVA, INTERMEDIATE)));
+
+    assertThat(learner.requirements())
+        .containsExactlyInAnyOrder(requirement(JAVA, BEGINNER), requirement(DOCKER, INTERMEDIATE));
+  }
+
+  @Test
+  void theSameGoalAgainDoesNotBringWaivedSkillsBack() {
+    learner.pursue(GOAL, ANALYSIS, List.of(derived(JAVA, ADVANCED), derived(GIT, BEGINNER)));
+    learner.waive(JAVA);
+
+    learner.pursue(GOAL, ANALYSIS, List.of(derived(JAVA, ADVANCED), derived(GIT, BEGINNER)));
+    learner.pursue(GOAL, ANALYSIS, List.of(derived(JAVA, ADVANCED), derived(DOCKER, BEGINNER)));
+
+    assertThat(learner.requirements()).containsExactly(derived(DOCKER, BEGINNER));
+  }
+
+  @Test
+  void aDifferentGoalForgetsWhatWasWaivedForGood() {
+    learner.pursue(GOAL, ANALYSIS, List.of(derived(JAVA, ADVANCED)));
+    learner.waive(JAVA);
+
+    learner.pursue(
+        new Goal(GoalKind.STACK, "The JVM", ""), ANALYSIS, List.of(derived(JAVA, BEGINNER)));
+    assertThat(learner.requirements()).containsExactly(derived(JAVA, BEGINNER));
+
+    learner.pursue(GOAL, ANALYSIS, List.of(derived(JAVA, ADVANCED)));
+    assertThat(learner.requirements()).containsExactly(derived(JAVA, ADVANCED));
+  }
+
+  @Test
+  void requiringAWaivedSkillAgainEndsTheWaiver() {
+    learner.pursue(GOAL, ANALYSIS, List.of(derived(JAVA, ADVANCED), derived(GIT, BEGINNER)));
+    learner.waive(JAVA);
+    learner.waive(GIT);
+
+    learner.require(requirement(JAVA, BEGINNER));
+    learner.requireFoundations(List.of(derived(GIT, BEGINNER)));
+
+    assertThat(learner.waivedSkills()).isEmpty();
+  }
+
+  @Test
+  void onlyARequirementCanBeWaived() {
+    learner.pursue(GOAL, ANALYSIS, List.of());
+
+    learner.waive(JAVA);
+
+    assertThat(learner.waivedSkills()).isEmpty();
+  }
+
+  @Test
   void requirementsNeedAGoalToBelongTo() {
     assertThatIllegalStateException()
         .isThrownBy(() -> learner.require(requirement(JAVA, BEGINNER)));
@@ -190,6 +248,10 @@ class LearnerTest {
 
   private static LearnerSkill skill(int id, Proficiency level, String years) {
     return new LearnerSkill(id, level, new BigDecimal(years));
+  }
+
+  private static Requirement derived(int skillId, Proficiency level) {
+    return new Requirement(skillId, level, RequirementOrigin.AGENT, "Chosen by the AI");
   }
 
   private static Requirement requirement(int skillId, Proficiency level) {

@@ -77,7 +77,8 @@ class JdbcLearnerRepository implements LearnerRepository {
                 findSkills(id),
                 row.goal(),
                 row.goalAnalysis(),
-                findRequirements(id)));
+                findRequirements(id),
+                findWaivedSkills(id)));
   }
 
   private record LearnerRow(
@@ -121,6 +122,13 @@ class JdbcLearnerRepository implements LearnerRepository {
                 Proficiency.valueOf(rs.getString("target_level")),
                 RequirementOrigin.valueOf(rs.getString("origin")),
                 rs.getString("rationale")))
+        .list();
+  }
+
+  private List<Integer> findWaivedSkills(UUID learnerId) {
+    return jdbc.sql("select skill_id from waived_skill where learner_id = :id order by skill_id")
+        .param("id", learnerId)
+        .query(Integer.class)
         .list();
   }
 
@@ -207,11 +215,12 @@ class JdbcLearnerRepository implements LearnerRepository {
     if (updated == 0) {
       throw new StaleLearnerException(learner.id());
     }
-    // Both child sets are small and owned by the learner, so they are rewritten as a whole.
+    // The child sets are small and owned by the learner, so they are rewritten as a whole.
     jdbc.sql("delete from learner_skill where learner_id = :id").param("id", learner.id()).update();
     jdbc.sql("delete from goal_requirement where learner_id = :id")
         .param("id", learner.id())
         .update();
+    jdbc.sql("delete from waived_skill where learner_id = :id").param("id", learner.id()).update();
     insertChildren(learner);
   }
 
@@ -259,6 +268,12 @@ class JdbcLearnerRepository implements LearnerRepository {
           .param("targetLevel", requirement.targetLevel().name())
           .param("origin", requirement.origin().name())
           .param("rationale", requirement.rationale())
+          .update();
+    }
+    for (int skillId : learner.waivedSkills()) {
+      jdbc.sql("insert into waived_skill (learner_id, skill_id) values (:learnerId, :skillId)")
+          .param("learnerId", learner.id())
+          .param("skillId", skillId)
           .update();
     }
   }

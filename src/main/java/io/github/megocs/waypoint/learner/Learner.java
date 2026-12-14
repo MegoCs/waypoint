@@ -3,15 +3,19 @@ package io.github.megocs.waypoint.learner;
 import io.github.megocs.waypoint.goal.Goal;
 import io.github.megocs.waypoint.goal.GoalAnalysis;
 import io.github.megocs.waypoint.goal.Requirement;
+import io.github.megocs.waypoint.goal.RequirementOrigin;
 import io.github.megocs.waypoint.skill.Proficiency;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
@@ -33,6 +37,7 @@ public final class Learner {
   private int weeklyHours;
   private final Map<Integer, LearnerSkill> skills = new TreeMap<>();
   private final Map<Integer, Requirement> requirements = new LinkedHashMap<>();
+  private final Set<Integer> waivedSkills = new TreeSet<>();
   private @Nullable Goal goal;
   private @Nullable GoalAnalysis goalAnalysis;
 
@@ -59,11 +64,13 @@ public final class Learner {
       Collection<LearnerSkill> skills,
       @Nullable Goal goal,
       @Nullable GoalAnalysis goalAnalysis,
-      Collection<Requirement> requirements) {
+      Collection<Requirement> requirements,
+      Collection<Integer> waivedSkills) {
     var learner = new Learner(id, version, createdAt, displayName, weeklyHours);
     skills.forEach(skill -> learner.skills.put(skill.skillId(), skill));
     requirements.forEach(
         requirement -> learner.requirements.put(requirement.skillId(), requirement));
+    learner.waivedSkills.addAll(waivedSkills);
     learner.goal = goal;
     learner.goalAnalysis = goalAnalysis;
     return learner;
@@ -98,33 +105,62 @@ public final class Learner {
     return skills.remove(skillId) != null;
   }
 
-  /** Sets the goal and replaces all requirements with the ones derived for it. */
+  /**
+   * Sets the goal and replaces the requirements with the ones derived for it. Setting the goal the
+   * learner already has only retries its interpretation, so what they decided themselves stands:
+   * manual requirements win over derived ones, and waived skills stay out.
+   */
   public void pursue(Goal newGoal, GoalAnalysis analysis, Collection<Requirement> derived) {
+    if (!pursues(newGoal)) {
+      requirements.clear();
+      waivedSkills.clear();
+    }
+    List<Requirement> manual = manualRequirements();
     this.goal = newGoal;
     this.goalAnalysis = analysis;
     requirements.clear();
     derived.forEach(requirement -> requirements.put(requirement.skillId(), requirement));
+    manual.forEach(requirement -> requirements.put(requirement.skillId(), requirement));
+    requirements.keySet().removeAll(waivedSkills);
+  }
+
+  /** Whether this is the goal the learner already has. */
+  public boolean pursues(Goal candidate) {
+    return candidate.equals(goal);
   }
 
   /** Adds a requirement, or replaces the one for the same skill. Needs a goal to attach to. */
   public void require(Requirement requirement) {
     requireGoal();
+    waivedSkills.remove(requirement.skillId());
     requirements.put(requirement.skillId(), requirement);
   }
 
   /**
-   * Adds the foundations that a requirement brings along. A foundation that is already there is
-   * raised when it is too low; explicit requirements are left alone.
+   * Adds the foundations that a requirement brings along, also those the learner waived before. A
+   * foundation that is already there is raised when it is too low; explicit requirements are left
+   * alone.
    */
   public void requireFoundations(Collection<Requirement> foundations) {
     requireGoal();
-    foundations.forEach(foundation ->
-        requirements.merge(foundation.skillId(), foundation, Requirement::orStrongerFoundation));
+    foundations.forEach(foundation -> {
+      waivedSkills.remove(foundation.skillId());
+      requirements.merge(foundation.skillId(), foundation, Requirement::orStrongerFoundation);
+    });
   }
 
-  /** Drops the requirement for a skill; returns whether there was one. */
+  /**
+   * Drops the requirement for a skill and remembers that the learner did not want it, until they
+   * require it again or choose another goal.
+   *
+   * @return whether there was such a requirement
+   */
   public boolean waive(int skillId) {
-    return requirements.remove(skillId) != null;
+    boolean required = requirements.remove(skillId) != null;
+    if (required) {
+      waivedSkills.add(skillId);
+    }
+    return required;
   }
 
   private void requireGoal() {
@@ -180,6 +216,18 @@ public final class Learner {
 
   public Collection<Requirement> requirements() {
     return Collections.unmodifiableCollection(requirements.values());
+  }
+
+  /** The requirements the learner set themselves. */
+  public List<Requirement> manualRequirements() {
+    return requirements.values().stream()
+        .filter(requirement -> requirement.origin() == RequirementOrigin.MANUAL)
+        .toList();
+  }
+
+  /** Skills the learner removed from what the current goal requires. */
+  public Set<Integer> waivedSkills() {
+    return Collections.unmodifiableSet(waivedSkills);
   }
 
   public Optional<Requirement> requirementFor(int skillId) {

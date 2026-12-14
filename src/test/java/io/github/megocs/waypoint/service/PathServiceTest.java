@@ -28,20 +28,49 @@ class PathServiceTest extends ServiceIntegrationTest {
     UUID learnerId = registerCsharpDeveloper();
 
     assertThatExceptionOfType(GoalRequiredException.class)
-        .isThrownBy(() -> paths.generate(learnerId));
+        .isThrownBy(() -> paths.generate(learnerId, true));
     assertThat(llm.calls()).isEmpty();
   }
 
   @Test
   void generatingAgainChangesNothingWhenNothingChanged() {
     UUID learnerId = registerWithJavaBackendGoal();
-    PathReport first = paths.generate(learnerId);
+    PathReport first = paths.generate(learnerId, true);
 
-    PathReport second = paths.generate(learnerId);
+    PathReport second = paths.generate(learnerId, true);
 
     assertThat(second.path().steps()).isEqualTo(first.path().steps());
     assertThat(second.path().revision()).isEqualTo(first.path().revision());
     assertThat(second.recentChanges()).isEqualTo(first.recentChanges());
+  }
+
+  @Test
+  void aPathWithoutTailoringCostsNoLlmCallAndCanBeTailoredAfterwards() {
+    UUID learnerId = registerWithJavaBackendGoal();
+
+    PathReport untailored = paths.generate(learnerId, false);
+
+    assertThat(llm.calls()).isEmpty();
+    assertThat(untailored.notice()).isNull();
+    assertThat(untailored.path().steps())
+        .isNotEmpty()
+        .allSatisfy(step -> assertThat(step.guidance().isStandard()).isTrue());
+    assertThat(changes(untailored, PathChange.Kind.PATH_CREATED)).hasSize(1);
+
+    llm.answer(AgentAnswers.TAILORING, AgentAnswers.tailorEveryStep("For you", 0));
+    assertThat(tailored(paths.tailor(learnerId))).hasSize(BATCH);
+  }
+
+  @Test
+  void replanningWithoutTailoringKeepsTheAdviceThereIs() {
+    UUID learnerId = registerWithJavaBackendGoal();
+    llm.answer(AgentAnswers.TAILORING, AgentAnswers.tailorEveryStep("For you", 40, CSHARP));
+    PathReport tailored = paths.generate(learnerId, true);
+
+    PathReport replanned = paths.generate(learnerId, false);
+
+    assertThat(replanned.path().steps()).isEqualTo(tailored.path().steps());
+    assertThat(llm.calls()).hasSize(1);
   }
 
   @Nested
@@ -53,7 +82,7 @@ class PathServiceTest extends ServiceIntegrationTest {
       llm.answer(
           AgentAnswers.TAILORING, AgentAnswers.tailorEveryStep("Port a C# tool", 40, CSHARP));
 
-      PathReport report = paths.generate(learnerId);
+      PathReport report = paths.generate(learnerId, true);
 
       List<PathStep> steps = report.path().steps();
       assertThat(report.notice()).isNull();
@@ -78,7 +107,7 @@ class PathServiceTest extends ServiceIntegrationTest {
       UUID learnerId = registerWithJavaBackendGoal();
       llm.fail(AgentAnswers.TAILORING, new LlmException(LlmException.Kind.TIMEOUT, "slow"));
 
-      PathReport standard = paths.generate(learnerId);
+      PathReport standard = paths.generate(learnerId, true);
 
       assertThat(standard.notice())
           .contains("the AI service took too long to answer")
@@ -105,7 +134,7 @@ class PathServiceTest extends ServiceIntegrationTest {
     void everyRequestTakesTheNextStepsThatStillHaveStandardGuidance() {
       UUID learnerId = registerWithJavaBackendGoal();
       llm.alwaysFail(LlmException.Kind.REFUSED);
-      int total = paths.generate(learnerId).path().steps().size();
+      int total = paths.generate(learnerId, true).path().steps().size();
 
       int done = 0;
       while (done < total) {
@@ -132,7 +161,7 @@ class PathServiceTest extends ServiceIntegrationTest {
       UUID learnerId = registerWithJavaBackendGoal();
       llm.answer(AgentAnswers.TAILORING, AgentAnswers.tailorEveryStep("Skip it all", 5000, CSHARP));
 
-      assertThat(paths.generate(learnerId).path().steps().subList(0, BATCH))
+      assertThat(paths.generate(learnerId, true).path().steps().subList(0, BATCH))
           .allSatisfy(step ->
               assertThat(step.estimatedHours()).isEqualTo(Math.round(step.baseHours() / 2f)));
     }
@@ -142,7 +171,7 @@ class PathServiceTest extends ServiceIntegrationTest {
       UUID learnerId = registerWithJavaBackendGoal();
       llm.answer(AgentAnswers.TAILORING, AgentAnswers.tailorEveryStep("Try\u0000 it", 0));
 
-      assertThat(tailored(paths.generate(learnerId))).hasSize(BATCH);
+      assertThat(tailored(paths.generate(learnerId, true))).hasSize(BATCH);
     }
 
     @Test
@@ -151,12 +180,25 @@ class PathServiceTest extends ServiceIntegrationTest {
       llm.answer(AgentAnswers.TAILORING, AgentAnswers.tailorEveryStep("For you", 0));
       llm.during(() -> learners.waiveSkill(learnerId, DOCKER));
 
-      PathReport report = paths.generate(learnerId);
+      PathReport report = paths.generate(learnerId, true);
 
       assertThat(AgentAnswers.stepKeysIn(llm.lastPrompt())).contains(DOCKER + ":BEGINNER");
       assertThat(report.path().steps()).extracting(PathStep::skillId).doesNotContain(DOCKER);
       assertThat(tailored(report)).hasSize(BATCH - 1);
       assertThat(paths.get(learnerId).path().steps()).isEqualTo(report.path().steps());
+    }
+
+    @Test
+    void adviceThatTheProfileStoppedSupportingMeanwhileIsNotUsed() {
+      UUID learnerId = registerWithJavaBackendGoal();
+      llm.answer(AgentAnswers.TAILORING, AgentAnswers.tailorEveryStep("For you", 40, CSHARP));
+      llm.during(() -> learners.forgetSkill(learnerId, CSHARP));
+
+      PathReport report = paths.generate(learnerId, true);
+
+      assertThat(tailored(report)).isEmpty();
+      assertThat(changes(report, PathChange.Kind.EFFORT_ADJUSTED)).isEmpty();
+      assertThat(report.notice()).contains("changed while the coach was working");
     }
 
     @Test
@@ -175,7 +217,7 @@ class PathServiceTest extends ServiceIntegrationTest {
     @Test
     void raisesTheLearnersLevelAndMovesOn() {
       UUID learnerId = registerWithJavaBackendGoal();
-      PathStep first = paths.generate(learnerId).path().nextStep().orElseThrow();
+      PathStep first = paths.generate(learnerId, true).path().nextStep().orElseThrow();
 
       PathReport report = paths.completeStep(learnerId, first.id());
 
@@ -188,7 +230,7 @@ class PathServiceTest extends ServiceIntegrationTest {
     @Test
     void twiceIsTheSameAsOnce() {
       UUID learnerId = registerWithJavaBackendGoal();
-      PathStep first = paths.generate(learnerId).path().nextStep().orElseThrow();
+      PathStep first = paths.generate(learnerId, true).path().nextStep().orElseThrow();
       paths.completeStep(learnerId, first.id());
       PathReport once = paths.get(learnerId);
       int version = learners.get(learnerId).version();
@@ -204,7 +246,7 @@ class PathServiceTest extends ServiceIntegrationTest {
     @Test
     void aheadOfTimeDropsTheStepsItMakesPointless() {
       UUID learnerId = registerWithJavaBackendGoal();
-      PathStep advancedJava = step(paths.generate(learnerId), JAVA, Proficiency.ADVANCED);
+      PathStep advancedJava = step(paths.generate(learnerId, true), JAVA, Proficiency.ADVANCED);
 
       PathReport report = paths.completeStep(learnerId, advancedJava.id());
 
@@ -217,7 +259,7 @@ class PathServiceTest extends ServiceIntegrationTest {
     @Test
     void needsAStepOfThisPath() {
       UUID learnerId = registerWithJavaBackendGoal();
-      paths.generate(learnerId);
+      paths.generate(learnerId, true);
 
       assertThatExceptionOfType(StepNotFoundException.class)
           .isThrownBy(() -> paths.completeStep(learnerId, UUID.randomUUID()));
@@ -230,7 +272,7 @@ class PathServiceTest extends ServiceIntegrationTest {
     @Test
     void aBetterSkillRemovesSteps() {
       UUID learnerId = registerWithJavaBackendGoal();
-      paths.generate(learnerId);
+      paths.generate(learnerId, true);
 
       learners.rateSkill(learnerId, skill(JAVA, Proficiency.ADVANCED));
 
@@ -245,7 +287,7 @@ class PathServiceTest extends ServiceIntegrationTest {
     void aForgottenSkillAddsSteps() {
       UUID learnerId = registerWithJavaBackendGoal();
       learners.rateSkill(learnerId, skill(GIT, Proficiency.EXPERT));
-      paths.generate(learnerId);
+      paths.generate(learnerId, true);
 
       learners.forgetSkill(learnerId, GIT);
 
@@ -260,7 +302,7 @@ class PathServiceTest extends ServiceIntegrationTest {
     @Test
     void anAddedRequirementAddsStepsWithItsFoundations() {
       UUID learnerId = registerWithJavaBackendGoal();
-      int revision = paths.generate(learnerId).path().revision();
+      int revision = paths.generate(learnerId, true).path().revision();
 
       learners.requireSkill(learnerId, KUBERNETES, Proficiency.BEGINNER);
 
@@ -275,7 +317,7 @@ class PathServiceTest extends ServiceIntegrationTest {
     @Test
     void aRemovedRequirementRemovesSteps() {
       UUID learnerId = registerWithJavaBackendGoal();
-      paths.generate(learnerId);
+      paths.generate(learnerId, true);
 
       learners.waiveSkill(learnerId, DOCKER);
 
@@ -290,7 +332,7 @@ class PathServiceTest extends ServiceIntegrationTest {
     @Test
     void aNewGoalReplansButKeepsFinishedWork() {
       UUID learnerId = registerWithJavaBackendGoal();
-      PathStep javaBasics = step(paths.generate(learnerId), JAVA, Proficiency.BEGINNER);
+      PathStep javaBasics = step(paths.generate(learnerId, true), JAVA, Proficiency.BEGINNER);
       paths.completeStep(learnerId, javaBasics.id());
 
       learners.setGoalFromTemplate(learnerId, "stack-golang");
@@ -312,7 +354,7 @@ class PathServiceTest extends ServiceIntegrationTest {
     void stepsThatStayKeepTheirTailoring() {
       UUID learnerId = registerWithJavaBackendGoal();
       llm.answer(AgentAnswers.TAILORING, AgentAnswers.tailorEveryStep("For you", 40, CSHARP));
-      PathStep before = step(paths.generate(learnerId), JAVA, Proficiency.BEGINNER);
+      PathStep before = step(paths.generate(learnerId, true), JAVA, Proficiency.BEGINNER);
 
       learners.waiveSkill(learnerId, DOCKER);
 
@@ -325,7 +367,7 @@ class PathServiceTest extends ServiceIntegrationTest {
       UUID learnerId = registerWithJavaBackendGoal();
       llm.answer(AgentAnswers.TAILORING, AgentAnswers.tailorEveryStep("For you", 40, CSHARP));
       List<UUID> tailoredBefore =
-          tailored(paths.generate(learnerId)).stream().map(PathStep::id).toList();
+          tailored(paths.generate(learnerId, true)).stream().map(PathStep::id).toList();
 
       learners.setGoalFromTemplate(learnerId, "backend-python");
 
@@ -337,10 +379,63 @@ class PathServiceTest extends ServiceIntegrationTest {
     }
 
     @Test
+    void forgettingASkillDropsTheAdvice() {
+      UUID learnerId = registerWithJavaBackendGoal();
+      llm.answer(AgentAnswers.TAILORING, AgentAnswers.tailorEveryStep("For you", 40, CSHARP));
+      List<UUID> tailoredBefore =
+          tailored(paths.generate(learnerId, true)).stream().map(PathStep::id).toList();
+
+      learners.forgetSkill(learnerId, CSHARP);
+
+      PathReport report = paths.get(learnerId);
+      assertThat(tailored(report)).isEmpty();
+      assertThat(report.path().pendingSteps()).extracting(PathStep::id).containsAll(tailoredBefore);
+      assertThat(changes(report, PathChange.Kind.EFFORT_ADJUSTED))
+          .filteredOn(change -> change.reason().contains("no longer applies"))
+          .hasSize(BATCH)
+          .allSatisfy(
+              change -> assertThat(change.reason()).endsWith("(Profile updated: C# removed)"));
+    }
+
+    @Test
+    void aLoweredSkillDropsTheAdviceWhichCanThenBeWrittenAgain() {
+      UUID learnerId = registerWithJavaBackendGoal();
+      llm.answer(AgentAnswers.TAILORING, AgentAnswers.tailorEveryStep("For an expert", 40, CSHARP));
+      paths.generate(learnerId, true);
+
+      learners.rateSkill(learnerId, skill(CSHARP, Proficiency.BEGINNER));
+
+      assertThat(tailored(paths.get(learnerId))).isEmpty();
+      llm.answer(
+          AgentAnswers.TAILORING, AgentAnswers.tailorEveryStep("For a beginner", 10, CSHARP));
+      assertThat(tailored(paths.tailor(learnerId)))
+          .hasSize(BATCH)
+          .allSatisfy(step -> assertThat(step.guidance().practice()).isEqualTo("For a beginner"));
+    }
+
+    @Test
+    void learningMoreAndEditingTheGapKeepTheAdvice() {
+      UUID learnerId = registerWithJavaBackendGoal();
+      llm.answer(AgentAnswers.TAILORING, AgentAnswers.tailorEveryStep("For you", 40, CSHARP));
+      PathReport generated = paths.generate(learnerId, true);
+      PathStep first = generated.path().nextStep().orElseThrow();
+      PathStep kept = tailored(generated).getLast();
+
+      learners.rateSkill(learnerId, skill(CSHARP, Proficiency.EXPERT));
+      learners.rateSkill(learnerId, skill(GOLANG, Proficiency.BEGINNER));
+      learners.forgetSkill(learnerId, KUBERNETES); // never stated, so nothing is lost
+      learners.requireSkill(learnerId, KUBERNETES, Proficiency.BEGINNER);
+      learners.waiveSkill(learnerId, KUBERNETES);
+      paths.completeStep(learnerId, first.id());
+
+      assertThat(paths.get(learnerId).path().step(kept.id())).contains(kept);
+    }
+
+    @Test
     void settingTheSameGoalAgainKeepsTheTailoring() {
       UUID learnerId = registerWithJavaBackendGoal();
       llm.answer(AgentAnswers.TAILORING, AgentAnswers.tailorEveryStep("For you", 40, CSHARP));
-      List<PathStep> before = tailored(paths.generate(learnerId));
+      List<PathStep> before = tailored(paths.generate(learnerId, true));
 
       learners.setGoalFromTemplate(learnerId, "backend-java");
 

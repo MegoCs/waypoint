@@ -43,7 +43,9 @@ class JdbcLearnerRepositoryTest {
         new GoalAnalysis(GoalAnalysis.Source.RULES, "Two skills to reach.", "Claude was away."),
         List.of(
             new Requirement(JAVA, Proficiency.EXPERT, RequirementOrigin.AGENT, "The core"),
-            new Requirement(DOCKER, Proficiency.INTERMEDIATE, RequirementOrigin.MANUAL, null)));
+            new Requirement(DOCKER, Proficiency.INTERMEDIATE, RequirementOrigin.MANUAL, null),
+            new Requirement(CSHARP, Proficiency.BEGINNER, RequirementOrigin.AGENT, null)));
+    ada.waive(CSHARP);
 
     learners.insert(ada);
 
@@ -65,6 +67,7 @@ class JdbcLearnerRepositoryTest {
     assertThat(loaded.goalAnalysis()).isEmpty();
     assertThat(loaded.skills()).isEmpty();
     assertThat(loaded.requirements()).isEmpty();
+    assertThat(loaded.waivedSkills()).isEmpty();
   }
 
   @Test
@@ -89,6 +92,22 @@ class JdbcLearnerRepositoryTest {
     Learner loaded = load(ada);
     assertThat(loaded.version()).isEqualTo(ada.version() + 1);
     assertThat(loaded).usingRecursiveComparison().ignoringFields("version").isEqualTo(ada);
+    assertThat(loaded.waivedSkills()).containsExactly(JAVA);
+  }
+
+  @Test
+  void aWaiverThatEndedIsGoneFromStorage() {
+    Learner ada = storedWithGoal("Ada");
+    ada = load(ada);
+    ada.waive(JAVA);
+    learners.update(ada);
+    ada = load(ada);
+    ada.require(new Requirement(JAVA, Proficiency.BEGINNER, RequirementOrigin.MANUAL, null));
+
+    learners.update(ada);
+
+    assertThat(load(ada).waivedSkills()).isEmpty();
+    assertThat(rowsOf("waived_skill", ada)).isZero();
   }
 
   @Test
@@ -111,6 +130,13 @@ class JdbcLearnerRepositoryTest {
   void deletingALearnerDeletesWhatBelongsToThemAndNothingElse() {
     Learner ada = storedWithGoal("Ada");
     Learner grace = storedWithGoal("Grace");
+    for (Learner stored : List.of(ada, grace)) {
+      Learner learner = load(stored);
+      learner.require(
+          new Requirement(DOCKER, Proficiency.BEGINNER, RequirementOrigin.MANUAL, null));
+      learner.waive(DOCKER);
+      learners.update(learner);
+    }
 
     assertThat(learners.deleteById(ada.id())).isTrue();
     assertThat(learners.deleteById(ada.id())).isFalse();
@@ -118,8 +144,10 @@ class JdbcLearnerRepositoryTest {
     assertThat(learners.findById(ada.id())).isEmpty();
     assertThat(rowsOf("learner_skill", ada)).isZero();
     assertThat(rowsOf("goal_requirement", ada)).isZero();
+    assertThat(rowsOf("waived_skill", ada)).isZero();
     assertThat(rowsOf("learner_skill", grace)).isEqualTo(1);
     assertThat(rowsOf("goal_requirement", grace)).isEqualTo(1);
+    assertThat(rowsOf("waived_skill", grace)).isEqualTo(1);
   }
 
   @Test

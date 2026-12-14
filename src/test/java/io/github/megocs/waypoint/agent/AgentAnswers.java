@@ -17,6 +17,9 @@ import java.util.regex.Pattern;
  */
 public final class AgentAnswers {
 
+  /** The response type to script when a goal is interpreted. */
+  public static final Class<?> GOAL = GoalDraft.class;
+
   /** The response type to script when steps are tailored. */
   public static final Class<?> TAILORING = CoachingDraft.class;
 

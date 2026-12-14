@@ -183,14 +183,17 @@ class LearningPathTest {
     }
 
     @Test
-    void aNewGoalDropsAdviceWrittenForTheOldOne() {
+    void outdatedAdviceGivesWayToStandardGuidanceAndThePlannersEstimate() {
       planned(JAVA_BEGINNER, DOCKER_BEGINNER);
       path.tailor(Map.of(JAVA_BEGINNER.key(), advice(40)), NOW);
       PathStep tailored = step(JAVA_BEGINNER);
       path.drainUnsavedChanges();
 
-      path.replanForNewGoal(
-          List.of(JAVA_BEGINNER, GIT_BEGINNER), "Goal set: Git guru", UUID::randomUUID, LATER);
+      path.replanDroppingAdvice(
+          List.of(JAVA_BEGINNER, GIT_BEGINNER),
+          "Profile updated: C# removed",
+          UUID::randomUUID,
+          LATER);
 
       assertThat(step(JAVA_BEGINNER).id()).isEqualTo(tailored.id());
       assertThat(step(JAVA_BEGINNER).guidance()).isEqualTo(JAVA_BEGINNER.guidance());
@@ -202,16 +205,43 @@ class LearningPathTest {
             assertThat(change.skillId()).isEqualTo(JAVA_BEGINNER.key().skillId());
             assertThat(change.reason())
                 .isEqualTo(
-                    "15 h instead of 9 h. The earlier advice was written for your previous goal");
+                    "15 h instead of 9 h. The earlier advice no longer applies"
+                        + " (Profile updated: C# removed)");
           });
     }
 
     @Test
-    void aNewGoalLeavesFinishedAndStandardStepsAlone() {
+    void droppingAdviceMakesRoomForNewAdvice() {
+      planned(JAVA_BEGINNER);
+      path.tailor(Map.of(JAVA_BEGINNER.key(), advice(40)), NOW);
+      path.replanDroppingAdvice(
+          List.of(JAVA_BEGINNER), "Goal set: Git guru", UUID::randomUUID, LATER);
+
+      path.tailor(Map.of(JAVA_BEGINNER.key(), advice(20)), LATER);
+
+      assertThat(step(JAVA_BEGINNER).guidance()).isEqualTo(advice(20).guidance());
+      assertThat(step(JAVA_BEGINNER).estimatedHours()).isEqualTo(12);
+    }
+
+    @Test
+    void droppingAdviceLeavesFinishedStepsWithTheirs() {
+      planned(JAVA_BEGINNER, DOCKER_BEGINNER);
+      path.tailor(Map.of(JAVA_BEGINNER.key(), advice(40)), NOW);
+      PathStep finished = finished(JAVA_BEGINNER);
+
+      path.replanDroppingAdvice(
+          List.of(DOCKER_BEGINNER), "Goal set: Containers", UUID::randomUUID, LATER);
+
+      assertThat(finished.guidance().isStandard()).isFalse();
+      assertThat(path.finishedSteps()).containsExactly(finished);
+    }
+
+    @Test
+    void droppingAdviceLeavesStandardStepsAlone() {
       planned(JAVA_BEGINNER, DOCKER_BEGINNER);
       PathStep finished = finished(JAVA_BEGINNER);
 
-      path.replanForNewGoal(
+      path.replanDroppingAdvice(
           List.of(DOCKER_BEGINNER), "Goal set: Containers", UUID::randomUUID, LATER);
 
       assertThat(path.finishedSteps()).containsExactly(finished);

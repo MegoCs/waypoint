@@ -18,6 +18,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
@@ -126,16 +127,24 @@ public class LearnerService {
   private Learner pursue(UUID learnerId, Goal goal, GoalInterpretation interpretation) {
     return transaction.execute(status -> {
       Learner learner = load(learnerId);
-      // Setting the same goal again only retries its interpretation; it is not a new direction.
-      boolean replaced = learner.goal().filter(goal::equals).isEmpty();
+      AdviceBasis before = AdviceBasis.of(learner);
       learner.pursue(
           goal,
           interpretation.analysis(),
-          Prerequisites.expand(interpretation.requirements(), graph));
+          withFoundations(learner, goal, interpretation.requirements()));
       learners.update(learner);
-      events.publishEvent(new LearnerChanged(learnerId, "Goal set: " + goal.title(), replaced));
+      announce(learner, "Goal set: " + goal.title(), before);
       return load(learnerId);
     });
+  }
+
+  /**
+   * Adds the foundations of everything the goal will require. That includes what the learner added
+   * by hand when the goal stays the same, because those requirements are kept.
+   */
+  private List<Requirement> withFoundations(Learner learner, Goal goal, List<Requirement> derived) {
+    List<Requirement> kept = learner.pursues(goal) ? learner.manualRequirements() : List.of();
+    return Prerequisites.expand(Stream.concat(derived.stream(), kept.stream()).toList(), graph);
   }
 
   /** Adds a skill to what the goal requires, or changes the level it requires. */
@@ -195,11 +204,16 @@ public class LearnerService {
   private Learner change(UUID learnerId, Consumer<Learner> mutation, String reason) {
     return transaction.execute(status -> {
       Learner learner = load(learnerId);
+      AdviceBasis before = AdviceBasis.of(learner);
       mutation.accept(learner);
       learners.update(learner);
-      events.publishEvent(new LearnerChanged(learnerId, reason, false));
+      announce(learner, reason, before);
       return load(learnerId);
     });
+  }
+
+  private void announce(Learner learner, String reason, AdviceBasis before) {
+    events.publishEvent(new LearnerChanged(learner.id(), reason, !before.stillHoldsFor(learner)));
   }
 
   private Learner load(UUID learnerId) {
