@@ -198,6 +198,19 @@ class AgentGoalInterpreterTest {
   }
 
   @Test
+  void shortensASummaryThatIsTooLong() {
+    String tooLong = "x".repeat(AgentGoalInterpreter.MAX_SUMMARY_LENGTH + 1);
+    GoalInterpretation result =
+        interpret(
+            new GoalDraft(
+                tooLong, List.of(new SkillTarget(JAVA, TargetLevel.BEGINNER, "The language"))));
+
+    assertThat(result.analysis().summary())
+        .hasSize(AgentGoalInterpreter.MAX_SUMMARY_LENGTH)
+        .endsWith("x…");
+  }
+
+  @Test
   void fallsBackToRulesWhenNothingInTheDraftIsValid() {
     assertFallback(
         interpret(draft(target(NOT_A_SKILL, TargetLevel.ADVANCED))),

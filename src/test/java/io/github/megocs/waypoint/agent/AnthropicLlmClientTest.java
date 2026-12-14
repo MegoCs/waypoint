@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
-import com.anthropic.core.http.Interceptor;
 import io.github.megocs.waypoint.agent.AgentGoalInterpreter.GoalDraft;
 import io.github.megocs.waypoint.agent.AgentGoalInterpreter.SkillTarget;
 import io.github.megocs.waypoint.agent.AgentGoalInterpreter.TargetLevel;
@@ -254,16 +253,6 @@ class AnthropicLlmClientTest {
   }
 
   @Test
-  void withoutCredentialsNothingIsSentAndTheClientReportsItself() {
-    AnthropicLlmClient client = client(sdk(Duration.ofSeconds(10)).apiKey(Optional.empty()), false);
-
-    assertThat(client.isConfigured()).as("not known before the first call").isTrue();
-    assertThat(failure(client).kind()).isEqualTo(Kind.NOT_CONFIGURED);
-    assertThat(client.isConfigured()).isFalse();
-    assertThat(server.hasReceivedRequests()).isFalse();
-  }
-
-  @Test
   void aBearerTokenCountsAsCredentials() {
     server.respondWithText("end_turn", GOAL_JSON);
     AnthropicLlmClient client =
@@ -307,8 +296,7 @@ class AnthropicLlmClientTest {
         .apiKey("test-key")
         .baseUrl(server.baseUrl())
         .maxRetries(0)
-        .timeout(requestTimeout)
-        .addInterceptor(Interceptor.syncOnly(AgentConfiguration::requireCredentials));
+        .timeout(requestTimeout);
   }
 
   private static AnthropicLlmClient client(

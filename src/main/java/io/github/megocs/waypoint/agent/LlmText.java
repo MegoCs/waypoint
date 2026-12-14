@@ -14,4 +14,12 @@ final class LlmText {
   static String tidy(@Nullable String text) {
     return text == null ? "" : text.replaceAll("[\\s\\p{Cntrl}]+", " ").strip();
   }
+
+  /** Like {@link #tidy(String)}, and cut to a length that fits where it is shown. */
+  static String tidy(@Nullable String text, int maxLength) {
+    String tidy = tidy(text);
+    return tidy.length() <= maxLength
+        ? tidy
+        : tidy.substring(0, maxLength - 1).stripTrailing() + "…";
+  }
 }
