@@ -285,7 +285,9 @@ export function createActions(store) {
 
     createLearner: (profile) =>
       perform({ label: 'Creating the profile…' }, async () => {
-        const { accessKey, learner } = await api.createLearner(profile);
+        const { accessKey, learner } = await api.createLearner(profile).catch((error) => {
+          throw error.status === 429 ? tooManyProfiles(error) : error;
+        });
         rememberProfile(learner, accessKey);
         store.update({ profiles: storedProfiles() });
         await open(learner.id);
@@ -404,6 +406,11 @@ export function createActions(store) {
   };
   return actions;
 }
+
+const tooManyProfiles = ({ retryAfter }) => {
+  const wait = retryAfter === null ? 'in a moment' : `in ${plural(retryAfter, 'second')}`;
+  return new ApiError(429, `Too many profiles are being created right now. Try again ${wait}.`);
+};
 
 /** Points a refused "open with id and key" at the field that is wrong. */
 const rejectedAccess = ({ status }) =>

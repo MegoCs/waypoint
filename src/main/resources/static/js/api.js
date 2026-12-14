@@ -10,12 +10,16 @@ const TIMEOUT_MILLIS = 90_000;
 
 /** A failed request. `status` is 0 when no answer arrived at all. */
 export class ApiError extends Error {
-  /** @param fieldErrors the problem detail's `errors`: `[{ field, message }]` */
-  constructor(status, detail, fieldErrors = []) {
+  /**
+   * @param fieldErrors the problem detail's `errors`: `[{ field, message }]`
+   * @param retryAfter how many seconds the service asks to wait, or null
+   */
+  constructor(status, detail, fieldErrors = [], retryAfter = null) {
     super(detail);
     this.name = 'ApiError';
     this.status = status;
     this.fieldErrors = fieldErrors;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -48,7 +52,9 @@ async function problem(response) {
   // A proxy or a crashed service may answer with something that is not a problem detail.
   const body = await response.json().catch(() => ({}));
   const detail = body.detail ?? body.title ?? `The service answered with status ${response.status}.`;
-  return new ApiError(response.status, detail, body.errors ?? []);
+  // The header may also hold a date, which this service does not use.
+  const retryAfter = Number.parseInt(response.headers.get('Retry-After'), 10) || null;
+  return new ApiError(response.status, detail, body.errors ?? [], retryAfter);
 }
 
 /** Resolves to null when the request fails with one of these statuses, which are expected. */
