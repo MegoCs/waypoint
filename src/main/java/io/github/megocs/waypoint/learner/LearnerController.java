@@ -1,15 +1,11 @@
 package io.github.megocs.waypoint.learner;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
-import io.github.megocs.waypoint.goal.Goal;
-import io.github.megocs.waypoint.goal.GoalKind;
 import io.github.megocs.waypoint.skill.LearnableLevel;
 import io.github.megocs.waypoint.skill.Proficiency;
 import io.github.megocs.waypoint.skill.SkillGraph;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -69,24 +65,6 @@ class LearnerController {
   record RateSkillRequest(
       @NotNull @LearnableLevel Proficiency level,
       @Nullable @Range(min = 0, max = 60) BigDecimal yearsOfExperience) {}
-
-  /** Either a template to apply, or a goal in the learner's own words. */
-  record SetGoalRequest(
-      @Nullable String templateId,
-      @Nullable GoalKind kind,
-      @Nullable @Size(max = Goal.MAX_TITLE_LENGTH) String title,
-      @Nullable @Size(max = Goal.MAX_DESCRIPTION_LENGTH) String description) {
-
-    @JsonIgnore
-    @AssertTrue(message = "provide either templateId, or both kind and title")
-    boolean isGoal() {
-      return usesTemplate() || (kind != null && title != null && !title.isBlank());
-    }
-
-    boolean usesTemplate() {
-      return templateId != null && !templateId.isBlank();
-    }
-  }
 
   record LearnerSummaryView(
       UUID id, String displayName, @Nullable String goalTitle, java.time.Instant createdAt) {}
@@ -160,12 +138,14 @@ class LearnerController {
           "Free text is interpreted by the LLM and may take several seconds. It always succeeds:"
               + " when the LLM is unavailable, rules answer and analysis.notice says so.")
   LearnerView setGoal(@PathVariable UUID learnerId, @Valid @RequestBody SetGoalRequest request) {
-    if (request.usesTemplate()) {
-      return view(learners.setGoalFromTemplate(learnerId, request.templateId().strip()));
-    }
-    String description = request.description() == null ? "" : request.description();
-    return view(
-        learners.setGoal(learnerId, new Goal(request.kind(), request.title(), description)));
+    Learner learner =
+        switch (request) {
+          case SetGoalRequest.FreeTextGoal freeText ->
+              learners.setGoal(learnerId, freeText.toGoal());
+          case SetGoalRequest.TemplateGoal(String templateId) ->
+              learners.setGoalFromTemplate(learnerId, templateId);
+        };
+    return view(learner);
   }
 
   private LearnerView view(Learner learner) {

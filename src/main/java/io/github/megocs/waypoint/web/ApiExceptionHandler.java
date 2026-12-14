@@ -27,6 +27,7 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.exc.MismatchedInputException;
+import tools.jackson.databind.exc.ValueInstantiationException;
 
 /**
  * Turns every failure into an RFC 9457 problem detail. Spring's own web exceptions are handled by
@@ -124,6 +125,9 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
           case MismatchedInputException mismatch when !mismatch.getPath().isEmpty() ->
               invalidFields(
                   List.of(new FieldViolation(fieldPath(mismatch), "is not an accepted value")));
+          case ValueInstantiationException rejected
+              when rejected.getCause() instanceof IllegalArgumentException reason ->
+              rejectedByDomain(reason);
           case null, default ->
               ProblemDetail.forStatusAndDetail(
                   status, "The request body is missing or is not the JSON this endpoint expects.");
