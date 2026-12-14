@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
@@ -72,11 +73,20 @@ public class AgentGateway {
 
     Timer.Sample timing = Timer.start(meters);
     long startedNanos = System.nanoTime();
-    Future<T> call =
-        executor.submit(() -> {
-          faults.beforeCall();
-          return llm.complete(prompt, responseType);
-        });
+    Future<T> call;
+    try {
+      call =
+          executor.submit(() -> {
+            faults.beforeCall();
+            return llm.complete(prompt, responseType);
+          });
+    } catch (RejectedExecutionException e) {
+      return failed(
+          timing,
+          operation,
+          startedNanos,
+          new LlmException(LlmException.Kind.SERVER_ERROR, "The service is shutting down", e));
+    }
     try {
       T answer = call.get(deadline.toMillis(), TimeUnit.MILLISECONDS);
       circuitBreaker.onSuccess(System.nanoTime() - startedNanos, TimeUnit.NANOSECONDS);
