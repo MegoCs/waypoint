@@ -1,7 +1,7 @@
 // Which steps the LLM coach has tailored and which it would take next.
 
 /** The service tailors at most this many steps per request, see docs/api-contract.md. */
-const BATCH_SIZE = 8;
+export const BATCH_SIZE = 8;
 
 export const isTailored = ({ guidance }) => guidance.source === 'AGENT';
 

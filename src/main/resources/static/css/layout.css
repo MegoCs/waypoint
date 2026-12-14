@@ -266,11 +266,6 @@
   min-width: 12rem;
 }
 
-.head-actions {
-  display: flex;
-  gap: 0.5rem;
-}
-
 .tabs {
   display: flex;
   gap: 0.25rem;

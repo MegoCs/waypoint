@@ -18,7 +18,7 @@ import { canTailor, coachBanner, createCoachStrip } from './coach.js';
 export function mountPath(container, store, actions) {
   const notice = h('div', { role: 'status' });
   const head = h('div', {});
-  const coach = createCoachStrip();
+  const coach = createCoachStrip(actions);
   const steps = h('div', {});
   container.append(notice, head, coach.element, steps);
 
@@ -29,15 +29,15 @@ export function mountPath(container, store, actions) {
     if (!path || !learner) {
       replace(notice);
       replace(head, emptyPath(actions));
-      coach.render(agent, undefined);
+      coach.render(null, agent);
       replace(steps);
       return;
     }
     const request = coaching[learner.id];
     const tailorable = canTailor(path, agent) && !request?.startedAt;
     replace(notice, request?.notice && coachBanner(request.notice, tailorable, actions));
-    replace(head, pathHead(path, learner, tailorable, actions));
-    coach.render(agent, request);
+    replace(head, pathHead(path, learner, actions));
+    coach.render(path, agent, request);
     replace(
       steps,
       path.steps.length > 0 && routeBar(path),
@@ -87,7 +87,7 @@ const emptyPath = (actions) =>
     actionButton('Generate learning path', actions.generatePath, { kind: 'primary' }),
   );
 
-function pathHead({ progress, revision }, learner, tailorable, actions) {
+function pathHead({ progress, revision }, learner, actions) {
   const schedule = progress.projectedCompletion
     ? `${hours(progress.hoursRemaining)} to go at ${learner.weeklyHours} h a week, ` +
       `done around ${calendarDate(progress.projectedCompletion)}`
@@ -101,16 +101,7 @@ function pathHead({ progress, revision }, learner, tailorable, actions) {
       h('h2', {}, `${progress.completedSteps} of ${plural(progress.totalSteps, 'step')} done`),
       h('p', { class: 'muted' }, `${schedule}. Revision ${revision}.`),
     ),
-    h(
-      'div',
-      { class: 'head-actions' },
-      tailorable &&
-        actionButton('Tailor with AI', actions.tailorPath, {
-          kind: 'primary',
-          focusKey: 'tailor-path',
-        }),
-      actionButton('Regenerate', actions.generatePath, { focusKey: 'generate-path' }),
-    ),
+    actionButton('Regenerate', actions.generatePath, { focusKey: 'generate-path' }),
   );
 }
 

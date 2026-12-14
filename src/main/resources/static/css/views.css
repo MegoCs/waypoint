@@ -351,6 +351,7 @@
 
 .coach {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
   margin-top: 0.9rem;
@@ -361,7 +362,7 @@
 }
 
 .coach p {
-  flex: 1;
+  flex: 1 1 16rem;
 }
 
 /* The path as one line */
