@@ -80,8 +80,8 @@ final class AnthropicLlmClient implements LlmClient {
       T answer =
           message.content().stream()
               .flatMap(block -> block.text().stream())
-              .map(text -> text.text())
               .findFirst()
+              .map(text -> text.text()) // empty when the text is the JSON literal null
               .orElseThrow(() ->
                   new LlmException(
                       LlmException.Kind.INVALID_RESPONSE, "Claude returned no text content"));
