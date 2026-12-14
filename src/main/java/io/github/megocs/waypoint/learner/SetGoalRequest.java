@@ -20,8 +20,9 @@ sealed interface SetGoalRequest {
   /** A goal in the learner's own words, to be interpreted. */
   record FreeTextGoal(
       @NotNull GoalKind kind,
-      @NotBlank @Size(max = Goal.MAX_TITLE_LENGTH) String title,
-      @Size(max = Goal.MAX_DESCRIPTION_LENGTH) @Nullable String description)
+      @NotBlank @Size(max = Goal.MAX_TITLE_LENGTH) @PlainText String title,
+      @Size(max = Goal.MAX_DESCRIPTION_LENGTH) @PlainText(multiline = true)
+          @Nullable String description)
       implements SetGoalRequest {
 
     Goal toGoal() {

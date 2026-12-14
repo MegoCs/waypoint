@@ -160,6 +160,27 @@ class ApiErrorsTest {
         .containsExactly(rejectedField);
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"\\u0000", "\\u0007", "\\n", "\\u0085"})
+  void textThatCannotBeShownOnOneLineIsRejected(String escaped) {
+    String ada = api.registerAda();
+    String name = "{ \"displayName\": \"A%sda\", \"weeklyHours\": 6 }".formatted(escaped);
+    String goal = "{ \"kind\": \"ROLE\", \"title\": \"Ja%sva\" }".formatted(escaped);
+
+    assertRejectedField(api.post("/learners", name), "displayName");
+    assertRejectedField(api.put(ada, name), "displayName");
+    assertRejectedField(api.put(ada + "/goal", goal), "title");
+  }
+
+  @Test
+  void descriptionMayHaveSeveralLinesButNoOtherControlCharacters() {
+    String goal = api.registerAda() + "/goal";
+    String body = "{ \"kind\": \"ROLE\", \"title\": \"Java\", \"description\": \"%s\" }";
+
+    assertRejectedField(api.put(goal, body.formatted("one\\u0000two")), "description");
+    assertThat(api.put(goal, body.formatted("one\\r\\n\\ttwo"))).hasStatusOk();
+  }
+
   @Test
   void malformedIdIsABadRequest() {
     assertThat(api.get("/learners/42")).hasStatus(400).bodyJson().hasPath("$.detail");
@@ -249,6 +270,15 @@ class ApiErrorsTest {
                 .extractingPath("$.detail")
                 .asString()
                 .startsWith("Set a goal first"));
+  }
+
+  private static void assertRejectedField(MvcTestResult result, String field) {
+    assertThat(result)
+        .hasStatus(400)
+        .bodyJson()
+        .extractingPath("$.errors[*].field")
+        .asArray()
+        .containsExactly(field);
   }
 
   private static void assertBadRequest(MvcTestResult result, String detail) {

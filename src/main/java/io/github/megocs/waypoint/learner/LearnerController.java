@@ -44,7 +44,7 @@ class LearnerController {
   }
 
   record RegisterLearnerRequest(
-      @NotBlank @Size(max = Learner.MAX_NAME_LENGTH) String displayName,
+      @NotBlank @Size(max = Learner.MAX_NAME_LENGTH) @PlainText String displayName,
       @NotNull @Range(min = Learner.MIN_WEEKLY_HOURS, max = Learner.MAX_WEEKLY_HOURS)
           Integer weeklyHours,
       @Nullable List<@NotNull @Valid StatedSkill> skills) {}
@@ -60,7 +60,7 @@ class LearnerController {
   }
 
   record UpdateProfileRequest(
-      @NotBlank @Size(max = Learner.MAX_NAME_LENGTH) String displayName,
+      @NotBlank @Size(max = Learner.MAX_NAME_LENGTH) @PlainText String displayName,
       @NotNull @Range(min = Learner.MIN_WEEKLY_HOURS, max = Learner.MAX_WEEKLY_HOURS)
           Integer weeklyHours) {}
 
