@@ -1,9 +1,8 @@
-// Capability 3, learning path: the steps in the order to take them, what the LLM coach made of
-// them, and what the service said when the coach could not answer.
+// Capability 3, learning path: the steps in the order to take them, and what the LLM coach made of
+// them.
 
 import {
   actionButton,
-  button,
   effort,
   guidanceDetails,
   levelMeter,
@@ -14,27 +13,33 @@ import {
 import { h, icon, replace } from '../dom.js';
 import { calendarDate, hours, levelLabel, moment, plural } from '../format.js';
 import { watch } from '../store.js';
+import { canTailor, coachBanner, createCoachStrip } from './coach.js';
 
 export function mountPath(container, store, actions) {
   const notice = h('div', { role: 'status' });
-  const content = h('div', {});
-  container.append(notice, content);
+  const head = h('div', {});
+  const coach = createCoachStrip(actions);
+  const steps = h('div', {});
+  container.append(notice, head, coach.element, steps);
 
   /** Steps the learner opened or closed themselves; by default only the next one is open. */
   const toggled = new Map();
 
-  watch(store, ['coachNotice', 'path', 'agent'], ({ coachNotice, path, agent }) =>
-    replace(notice, path && coachNotice && coachBanner(coachNotice, canTailor(path, agent), actions)),
-  );
-
-  watch(store, ['path', 'learner', 'agent'], ({ path, learner, agent }) => {
+  function render({ path, learner, agent, coaching }) {
     if (!path || !learner) {
-      replace(content, emptyPath(actions));
+      replace(notice);
+      replace(head, emptyPath(actions));
+      coach.render(null, agent);
+      replace(steps);
       return;
     }
+    const request = coaching[learner.id];
+    const tailorable = canTailor(path, agent) && !request?.startedAt;
+    replace(notice, request?.notice && coachBanner(request.notice, tailorable, actions));
+    replace(head, pathHead(path, learner, actions));
+    coach.render(path, agent, request);
     replace(
-      content,
-      pathHead(path, learner, canTailor(path, agent), actions),
+      steps,
       path.steps.length > 0 && routeBar(path),
       h(
         'ol',
@@ -44,6 +49,7 @@ export function mountPath(container, store, actions) {
             ? finishedStep(step)
             : pendingStep(step, {
                 isNew: path.revision > 1 && step.addedInRevision === path.revision,
+                isBeingTailored: agent?.state !== 'OFF' && request?.stepIds?.includes(step.id),
                 open: toggled.get(step.id) ?? step.next,
                 onToggle: (open) => toggled.set(step.id, open),
                 onDone: () => actions.completeStep(step),
@@ -51,13 +57,27 @@ export function mountPath(container, store, actions) {
         ),
       ),
     );
-  });
+  }
+
+  watch(store, ['path', 'learner', 'agent', 'coaching'], (state) =>
+    keepPlace(container, () => render(state)),
+  );
 }
 
-/** Whether asking the AI makes sense: it is configured, and a pending step is still standard. */
-const canTailor = ({ steps }, agent) =>
-  agent?.state !== 'OFF' &&
-  steps.some(({ status, guidance }) => status !== 'DONE' && guidance.source !== 'AGENT');
+/**
+ * Redraws without moving the step the learner is reading. The coach answers while they read, and
+ * its notes make the steps above taller.
+ */
+function keepPlace(container, redraw) {
+  const edge = document.querySelector('.dock').getBoundingClientRect().bottom;
+  const top = (step) => step.getBoundingClientRect().top;
+  // The step that crosses the upper edge of the view; none when the top of the list is in view.
+  const reading = [...container.querySelectorAll('.step')].findLast((step) => top(step) < edge);
+  const before = reading && top(reading);
+  redraw();
+  const redrawn = reading && document.getElementById(reading.id);
+  if (redrawn) scrollBy(0, top(redrawn) - before);
+}
 
 const emptyPath = (actions) =>
   h(
@@ -67,7 +87,7 @@ const emptyPath = (actions) =>
     actionButton('Generate learning path', actions.generatePath, { kind: 'primary' }),
   );
 
-function pathHead({ progress, revision }, learner, tailorable, actions) {
+function pathHead({ progress, revision }, learner, actions) {
   const schedule = progress.projectedCompletion
     ? `${hours(progress.hoursRemaining)} to go at ${learner.weeklyHours} h a week, ` +
       `done around ${calendarDate(progress.projectedCompletion)}`
@@ -81,38 +101,9 @@ function pathHead({ progress, revision }, learner, tailorable, actions) {
       h('h2', {}, `${progress.completedSteps} of ${plural(progress.totalSteps, 'step')} done`),
       h('p', { class: 'muted' }, `${schedule}. Revision ${revision}.`),
     ),
-    h(
-      'div',
-      { class: 'head-actions' },
-      tailorable &&
-        actionButton('Tailor with AI', actions.tailorPath, {
-          kind: 'primary',
-          focusKey: 'tailor-path',
-        }),
-      actionButton('Regenerate', actions.generatePath, { focusKey: 'generate-path' }),
-    ),
+    actionButton('Regenerate', actions.generatePath, { focusKey: 'generate-path' }),
   );
 }
-
-const coachBanner = ({ text, fallback }, tailorable, actions) =>
-  h(
-    'div',
-    { class: fallback ? 'notice notice-fallback' : 'notice' },
-    h(
-      'p',
-      {},
-      h('strong', {}, fallback ? 'Standard guidance instead of the AI' : 'About the AI’s answer'),
-      ' ',
-      text,
-    ),
-    fallback &&
-      tailorable &&
-      actionButton('Ask the AI again', actions.tailorPath, { focusKey: 'retry-tailoring' }),
-    button(icon('close'), actions.dismissCoachNotice, {
-      kind: 'icon',
-      'aria-label': 'Dismiss this notice',
-    }),
-  );
 
 const stepTitle = ({ skillName, fromLevel, toLevel }) => [
   h('span', { class: 'step-skill' }, skillName),
@@ -127,7 +118,7 @@ const stepTitle = ({ skillName, fromLevel, toLevel }) => [
 const finishedStep = (step) =>
   h(
     'li',
-    { class: 'step is-done' },
+    { class: 'step is-done', id: `step-${step.id}` },
     h('span', { class: 'waypoint' }, icon('check')),
     h(
       'div',
@@ -138,7 +129,7 @@ const finishedStep = (step) =>
     ),
   );
 
-function pendingStep(step, { isNew, open, onToggle, onDone }) {
+function pendingStep(step, { isNew, isBeingTailored, open, onToggle, onDone }) {
   const details = guidanceDetails(step.guidance);
   details.id = `guidance-${step.id}`;
   details.hidden = !open;
@@ -161,7 +152,11 @@ function pendingStep(step, { isNew, open, onToggle, onDone }) {
   );
   return h(
     'li',
-    { class: step.next ? 'step is-next' : 'step', 'aria-current': step.next ? 'step' : null },
+    {
+      class: step.next ? 'step is-next' : 'step',
+      id: `step-${step.id}`,
+      'aria-current': step.next ? 'step' : null,
+    },
     h('span', { class: 'waypoint' }),
     h(
       'div',
@@ -171,7 +166,9 @@ function pendingStep(step, { isNew, open, onToggle, onDone }) {
         'span',
         { class: 'step-badges' },
         isNew && h('span', { class: 'badge badge-new' }, 'New'),
-        sourceBadge('guidance', step.guidance.source),
+        isBeingTailored
+          ? h('span', { class: 'badge badge-agent' }, 'Tailoring…')
+          : sourceBadge('guidance', step.guidance.source),
       ),
       h('span', { class: 'step-hours' }, effort(step)),
       h(

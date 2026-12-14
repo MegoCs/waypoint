@@ -175,12 +175,14 @@
   border-top: 1px solid var(--line);
 }
 
-.busy-agent {
+.busy-agent,
+.coach.is-working {
   position: relative;
   background: var(--agent-soft);
 }
 
-.busy-agent::after {
+.busy-agent::after,
+.coach.is-working::after {
   position: absolute;
   inset: auto 0 0;
   height: 3px;
@@ -262,11 +264,6 @@
 .section-head > :first-child {
   flex: 1 1 0;
   min-width: 12rem;
-}
-
-.head-actions {
-  display: flex;
-  gap: 0.5rem;
 }
 
 .tabs {

@@ -18,7 +18,7 @@ const CHANGE_LABELS = {
   STEP_ADDED: 'Added',
   STEP_REMOVED: 'Removed',
   STEP_COMPLETED: 'Finished',
-  EFFORT_ADJUSTED: 'Shortened',
+  EFFORT_ADJUSTED: 'Adjusted',
 };
 
 export function mountProgress(container, store, actions) {

@@ -1,4 +1,7 @@
-// Client for the HTTP API described in docs/api-contract.md. The only module that knows its URLs.
+// Client for the HTTP API described in docs/api-contract.md. The only module that knows its URLs,
+// and the only one that sends access keys.
+
+import { accessKeyOf } from './profiles.js';
 
 const BASE = '/api/v1';
 
@@ -16,7 +19,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request(method, path, body) {
+async function request(method, path, body, accessKey = null) {
   let response;
   try {
     response = await fetch(BASE + path, {
@@ -24,6 +27,7 @@ async function request(method, path, body) {
       headers: {
         Accept: 'application/json, application/problem+json',
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(accessKey === null ? {} : { Authorization: `Bearer ${accessKey}` }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(TIMEOUT_MILLIS),
@@ -53,33 +57,38 @@ const absentOn = (statuses) => (error) => {
   throw error;
 };
 
-const learner = (id) => `/learners/${encodeURIComponent(id)}`;
+/** A request for one learner's data, which the service answers only with that learner's key. */
+const learnerRequest = (method, id, path = '', body = undefined, accessKey = accessKeyOf(id)) =>
+  request(method, `/learners/${encodeURIComponent(id)}${path}`, body, accessKey);
 
 export const api = {
   skills: () => request('GET', '/skills'),
   goalTemplates: () => request('GET', '/goal-templates'),
 
-  learners: () => request('GET', '/learners'),
-  learner: (id) => request('GET', learner(id)),
+  /** Resolves to `{ accessKey, learner }`; the service never shows the key again. */
   createLearner: (profile) => request('POST', '/learners', profile),
-  updateLearner: (id, profile) => request('PUT', learner(id), profile),
-  deleteLearner: (id) => request('DELETE', learner(id)),
-  rateSkill: (id, skillId, rating) => request('PUT', `${learner(id)}/skills/${skillId}`, rating),
-  forgetSkill: (id, skillId) => request('DELETE', `${learner(id)}/skills/${skillId}`),
-  setGoal: (id, goal) => request('PUT', `${learner(id)}/goal`, goal),
+  learner: (id) => learnerRequest('GET', id),
+  /** Reads a learner with a key this browser has not stored, which is how a key is checked. */
+  learnerWithKey: (id, accessKey) => learnerRequest('GET', id, '', undefined, accessKey),
+  updateLearner: (id, profile) => learnerRequest('PUT', id, '', profile),
+  deleteLearner: (id) => learnerRequest('DELETE', id),
+  rateSkill: (id, skillId, rating) => learnerRequest('PUT', id, `/skills/${skillId}`, rating),
+  forgetSkill: (id, skillId) => learnerRequest('DELETE', id, `/skills/${skillId}`),
+  setGoal: (id, goal) => learnerRequest('PUT', id, '/goal', goal),
 
   /** The gap, or null while the learner has no goal (409). */
-  gap: (id) => request('GET', `${learner(id)}/gap`).catch(absentOn([409])),
+  gap: (id) => learnerRequest('GET', id, '/gap').catch(absentOn([409])),
   requireSkill: (id, skillId, targetLevel) =>
-    request('PUT', `${learner(id)}/gap/skills/${skillId}`, { targetLevel }),
-  waiveSkill: (id, skillId) => request('DELETE', `${learner(id)}/gap/skills/${skillId}`),
+    learnerRequest('PUT', id, `/gap/skills/${skillId}`, { targetLevel }),
+  waiveSkill: (id, skillId) => learnerRequest('DELETE', id, `/gap/skills/${skillId}`),
 
   /** The path, or null when none was generated (404) or there is no goal yet (409). */
-  path: (id) => request('GET', `${learner(id)}/path`).catch(absentOn([404, 409])),
-  generatePath: (id) => request('POST', `${learner(id)}/path`),
-  tailorPath: (id) => request('POST', `${learner(id)}/path/tailoring`),
+  path: (id) => learnerRequest('GET', id, '/path').catch(absentOn([404, 409])),
+  /** Creates or replans the path without waiting for the LLM coach; `tailorPath` asks it. */
+  planPath: (id) => learnerRequest('POST', id, '/path?tailor=false'),
+  tailorPath: (id) => learnerRequest('POST', id, '/path/tailoring'),
   completeStep: (id, stepId) =>
-    request('POST', `${learner(id)}/path/steps/${encodeURIComponent(stepId)}/completion`),
+    learnerRequest('POST', id, `/path/steps/${encodeURIComponent(stepId)}/completion`),
 
   agent: () => request('GET', '/agent'),
   injectFault: (fault) => request('PUT', '/agent/fault-injection', { fault }),
