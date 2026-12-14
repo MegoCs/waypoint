@@ -191,8 +191,8 @@ and the "Looking back" lines were written at the end.
 
 ## Anything else
 
-- **Not verified:** any call to the live Claude API (no credential was available while building),
-  the CI workflow on GitHub, and the demo timings.
+- **Not verified:** any call to the live Claude API (no credential was available while building)
+  and the demo timings. CI passed on its second run; the first failed on a non-executable wrapper.
 - **Known limitations:** no authentication, so any caller can change any learner; one LLM vendor;
   synchronous LLM calls; estimates are heuristics; setting a goal again drops manual gap edits.
 - **Next:** authentication and ownership, an evaluation set for the two prompts, streaming.
